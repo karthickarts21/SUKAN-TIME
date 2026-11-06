@@ -96,17 +96,21 @@ export function loadStorage(): AppStorage {
       parsed.months = initial.months;
     }
 
-    // Preserve the user's previously selected month if valid, otherwise fallback
-    if (!parsed.selectedMonth || !MONTHS.includes(parsed.selectedMonth as any)) {
-      parsed.selectedMonth = getCurrentMonthName();
-    }
+    // Always default to current real-world month and today's date on app open/refresh
+    const currentMonth = getCurrentMonthName();
+    const todayStr = getLocalTodayDateString();
+
+    parsed.selectedMonth = currentMonth;
 
     MONTHS.forEach((m) => {
       if (!parsed.months[m]) {
         parsed.months[m] = createDefaultMonthData();
       } else {
-        // Preserve saved date! Only fallback to 1st of month or today if date string is completely missing
-        if (!parsed.months[m].date) {
+        // Ensure current real-world month starts on today's date
+        if (m === currentMonth) {
+          parsed.months[m].date = todayStr;
+        } else if (!parsed.months[m].date) {
+          // For other non-current months, fallback to 1st of month if missing
           const mIdx = MONTHS.indexOf(m as any);
           const y = new Date().getFullYear();
           const mStr = (mIdx + 1).toString().padStart(2, '0');

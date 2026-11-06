@@ -1371,9 +1371,17 @@ export default function App() {
                   {/* HOLIDAY & LEAVE BADGES BELOW DAILY WORK SESSIONS TEXT */}
                   {isCurrentSunday && (
                     <div className="mt-1">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                        Sunday — Holiday (No OT / Early Incentive)
+                      <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                        hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber]
+                          ? 'text-emerald-900 bg-emerald-50 border-emerald-300'
+                          : 'text-blue-900 bg-blue-50 border-blue-200'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${
+                          hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber]
+                            ? 'bg-emerald-600'
+                            : 'bg-blue-600'
+                        }`} />
+                        Sunday — Holiday {hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber] ? '(Worked • 1 Day Bonus Added)' : '(Weekly Off)'}
                       </span>
                     </div>
                   )}

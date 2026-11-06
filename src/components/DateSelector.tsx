@@ -73,6 +73,12 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
     !!currentSectionsToUse && isLateArrivalAfter940(currentSectionsToUse)
   );
 
+  const isCurrentSundayWorked = isCurrentSunday && (
+    !!currentDayRecord || (!!currentSectionsToUse && currentSectionsToUse.some(
+      (s) => (typeof s.startTime === 'string' && s.startTime.trim() !== '') || (typeof s.endTime === 'string' && s.endTime.trim() !== '')
+    ))
+  );
+
   const savedCount = Object.keys(dailyEntries).length;
 
   return (
@@ -83,8 +89,14 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
             Day Selector
           </span>
           {isCurrentSunday && (
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-300 uppercase tracking-tight">
-              Sunday (Holiday)
+            <span
+              className={`px-1.5 py-0.5 rounded text-[9px] font-bold border uppercase tracking-tight ${
+                isCurrentSundayWorked
+                  ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                  : 'bg-blue-100 text-blue-900 border-blue-300'
+              }`}
+            >
+              Sunday (Holiday){isCurrentSundayWorked ? ' • Worked' : ''}
             </span>
           )}
           {isCurrentManualHoliday && !isCurrentSunday && (
@@ -185,7 +197,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
             key={dayName}
             className={`py-1 text-[10px] font-extrabold tracking-wider rounded-md border ${
               idx === 0
-                ? 'bg-rose-50 text-rose-700 border-rose-200/80'
+                ? 'bg-blue-50 text-blue-700 border-blue-200/80'
                 : 'bg-neutral-100/80 text-neutral-600 border-neutral-200/60'
             }`}
           >
@@ -219,6 +231,9 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
           const isManualLev = !isSun && !isManualHol && isPastOrCurr && (manualLeaves.includes(day) || !hasTime);
           const isManualHalf = manualHalfDays.includes(day) || !!entry?.isHalfDay;
 
+          // Check if Sunday has time entered or saved
+          const isSundayWorked = isSun && (hasTime || hasSavedData);
+
           // Calculate if this day is Half Day or Late
           let isHalfDay = false;
           let isLate = false;
@@ -233,12 +248,19 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
           }
 
           // Distinct color logic for Day Selector:
+          // Sunday with time entered -> distinct Emerald Green
+          // Sunday without time entered -> distinct Blue theme
           // Half Day has a distinct rich orange color
           // Late (>9:40 AM) has purple background with "Late" badge
           // Selected days keep distinct color styling with ring highlight
           const colorClasses = (() => {
             if (isSelected) {
-              if (isSun) return 'bg-rose-700 text-white shadow-xs ring-2 ring-rose-500 ring-offset-1';
+              if (isSun) {
+                if (isSundayWorked) {
+                  return 'bg-emerald-700 text-white shadow-xs ring-2 ring-emerald-600 ring-offset-1';
+                }
+                return 'bg-blue-600 text-white shadow-xs ring-2 ring-blue-500 ring-offset-1';
+              }
               if (isManualHol) return 'bg-amber-600 text-white shadow-xs ring-2 ring-amber-500 ring-offset-1';
               if (isManualLev) return 'bg-rose-600 text-white shadow-xs ring-2 ring-rose-500 ring-offset-1';
               if (isHalfDay) return 'bg-orange-500 text-white shadow-xs ring-2 ring-orange-500 ring-offset-1';
@@ -248,9 +270,10 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
             }
 
             if (isSun) {
-              return hasSavedData
-                ? 'bg-rose-50 text-rose-900 border border-rose-300 hover:bg-rose-100'
-                : 'bg-rose-50/50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 hover:text-rose-900';
+              if (isSundayWorked) {
+                return 'bg-emerald-50/95 text-emerald-950 border-2 border-emerald-500 hover:bg-emerald-100 shadow-2xs font-bold';
+              }
+              return 'bg-blue-50/80 text-blue-800 border border-blue-200 hover:bg-blue-100 hover:text-blue-950';
             }
             if (isManualHol) {
               return hasSavedData
@@ -288,7 +311,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
               className={`relative py-1 px-0.5 min-h-[46px] text-xs font-mono font-semibold rounded-md transition-all flex flex-col items-center justify-center cursor-pointer ${colorClasses}`}
               title={
                 isSun
-                  ? `Day ${day}: Sunday (Holiday)${hasSavedData ? ` - Logged (${entry.totalDuration})` : ''}`
+                  ? `Day ${day}: Sunday (Holiday)${isSundayWorked ? ` - Worked${hasSavedData ? ` (${entry.totalDuration})` : ''}` : ''}`
                   : isManualHol
                   ? `Day ${day}: Manual Holiday${hasSavedData ? ` - Logged (${entry.totalDuration})` : ''}`
                   : isManualLev
@@ -308,12 +331,29 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                   isSelected
                     ? 'text-white/90'
                     : isSun
-                    ? 'text-rose-700 font-bold'
+                    ? isSundayWorked
+                      ? 'text-emerald-800 font-bold'
+                      : 'text-blue-700 font-bold'
                     : 'text-neutral-500'
                 }`}
               >
                 {getDayOfWeekName(day, selectedMonth, currentYear)}
               </span>
+
+              {/* Sunday tag on mobile */}
+              {isSun && (
+                <span
+                  className={`sm:hidden text-[8px] leading-tight font-sans font-bold uppercase tracking-tighter ${
+                    isSelected
+                      ? 'text-white/90'
+                      : isSundayWorked
+                      ? 'text-emerald-800 font-bold'
+                      : 'text-blue-800'
+                  }`}
+                >
+                  Sun
+                </span>
+              )}
 
               {/* Manual Holiday tag */}
               {!isSun && isManualHol && (
@@ -370,8 +410,8 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                 </span>
               )}
 
-              {/* Saved indicator dot for normal saved days */}
-              {hasSavedData && !isSun && !isManualHol && !isManualLev && !isHalfDay && !isLate && (
+              {/* Saved indicator dot for normal saved days and worked Sundays */}
+              {hasSavedData && (!isSun || isSundayWorked) && !isManualHol && !isManualLev && !isHalfDay && !isLate && (
                 <span
                   className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
                     isSelected ? 'bg-emerald-300' : 'bg-emerald-600'

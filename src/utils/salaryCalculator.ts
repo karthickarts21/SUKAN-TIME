@@ -284,9 +284,11 @@ export function calculateMonthlySalary(
       }
 
       if (totals.totalMinutes > 0 || isManualHalf) {
-        presentDays++;
         if (isHalfDay) {
+          presentDays += 0.5;
           halfDaysCount++;
+        } else {
+          presentDays += 1;
         }
       }
     }
@@ -304,6 +306,7 @@ export function calculateMonthlySalary(
       weeklyOffCount,
       workingDays,
       presentDays: 0,
+      actualWorkingDays: 0,
       leaveDays: 0,
       halfDaysCount: 0,
       holidayWorkedDays: 0,
@@ -592,6 +595,7 @@ export function calculateMonthlySalary(
     weeklyOffCount,
     workingDays,
     presentDays,
+    actualWorkingDays: presentDays,
     leaveDays,
     halfDaysCount,
     holidayWorkedDays,

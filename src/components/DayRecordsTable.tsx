@@ -132,6 +132,21 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
     0
   );
 
+  const actualWorkedDays = (Object.values(dailyEntries) as DayRecord[]).reduce(
+    (acc: number, entry: DayRecord) => {
+      const isSun = isSunday(entry.dayNumber, selectedMonth, currentYear);
+      const isManualHol = manualHolidays.includes(entry.dayNumber);
+      if (isSun || isManualHol) return acc;
+      const totals = calculateTotalDuration(entry.sections);
+      const isHalf = manualHalfDays.includes(entry.dayNumber) || !!entry.isHalfDay || (totals.totalMinutes > 0 && totals.totalMinutes <= halfDutyMinsThreshold);
+      if (totals.totalMinutes > 0 || isHalf) {
+        return acc + (isHalf ? 0.5 : 1);
+      }
+      return acc;
+    },
+    0
+  );
+
   return (
     <aside className="w-full bg-transparent sm:bg-white border-0 sm:border sm:border-neutral-200/90 rounded-none sm:rounded-2xl p-0 sm:p-4 shadow-none sm:shadow-xs flex flex-col h-full min-h-0 overflow-hidden">
       {/* HEADER */}
@@ -146,7 +161,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                 Monthly Daily Logs
               </h2>
               <span className="text-[11px] text-neutral-500 font-medium">
-                {selectedMonth} · {loggedCount}/{daysInMonth} days logged
+                {selectedMonth} · {actualWorkedDays} days worked ({loggedCount}/{daysInMonth} logged)
               </span>
             </div>
           </div>
@@ -567,6 +582,9 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
           </span>
           <span className="font-mono font-extrabold text-xs sm:text-sm text-neutral-900 tabular-nums">
             {formatTotalMinutes(grandTotalMinutes)}
+          </span>
+          <span className="text-[10px] text-neutral-500 font-mono ml-1 font-semibold">
+            ({actualWorkedDays} Days)
           </span>
         </div>
 

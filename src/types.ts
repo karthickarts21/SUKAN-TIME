@@ -71,6 +71,7 @@ export interface MonthSalaryCalculation {
   weeklyOffCount: number;
   workingDays: number;
   presentDays: number;
+  actualWorkingDays?: number;
   leaveDays: number;
   halfDaysCount: number;
   holidayWorkedDays?: number;
