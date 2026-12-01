@@ -458,17 +458,18 @@ export function calculateMonthlySalary(
 
   // Business Rule: Tiered Leave + Holiday Incentive in EARNINGS
   // Requirement:
+  // - Leave Incentive amount is calculated into Net Salary ONLY at the end of the month (isMonthCompleted)
   // - Holiday added is an off day like Sunday (NEVER counted as Leave)
-  // - If no leave taken (Leave 0), employee gets 2 Days Salary Bonus
-  // - Leave 0 => 2 Days Salary Bonus
-  // - Leave 1 => 1 Day Salary Bonus
-  // - Leave >= 2 => 0 Bonus
+  // - Leave 0 => 2 Days Salary Bonus, Leave 1 => 1 Day Salary Bonus, Leave >= 2 => 0 Bonus
   // - Plus: Extra days worked on Sunday or Marked Holiday (holidayWorkedDays adds +1 day per worked off-day)
-  const leaveBonusDays = leaveDays === 0 ? 2 : leaveDays === 1 ? 1 : 0;
-  const totalLeaveHolidayDays = leaveBonusDays + holidayWorkedDays;
-  const leaveHolidayIncentive = Number((totalLeaveHolidayDays * perDaySalary).toFixed(2));
+  const rawLeaveBonusDays = leaveDays === 0 ? 2 : leaveDays === 1 ? 1 : 0;
+  const leaveBonusDays = isMonthCompleted ? rawLeaveBonusDays : 0;
+  const totalLeaveHolidayDays = isMonthCompleted ? leaveBonusDays + holidayWorkedDays : 0;
+  const leaveHolidayIncentive = isMonthCompleted
+    ? Number((totalLeaveHolidayDays * perDaySalary).toFixed(2))
+    : 0;
   const leaveIncentive = leaveHolidayIncentive;
-  const isLeaveIncentiveEligible = leaveDays <= 1 || holidayWorkedDays > 0;
+  const isLeaveIncentiveEligible = isMonthCompleted && (leaveDays <= 1 || holidayWorkedDays > 0);
 
   // Holiday Worked Salary is now grouped directly in Leave + Holiday Incentive
   const holidayWorkedSalary = Number((holidayWorkedDays * perDaySalary).toFixed(2));

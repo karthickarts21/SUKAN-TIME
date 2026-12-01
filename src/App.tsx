@@ -69,8 +69,6 @@ import {
   parseDutyHoursToMinutes,
   saveSalarySettings,
 } from './utils/salaryCalculator';
-import { exportMonthExcelReport } from './utils/excelExporter';
-import { exportMonthPdfReport } from './utils/pdfExporter';
 import { getYearFromDate, isPastOrToday, isSunday } from './utils/dateUtils';
 import {
   DailyReminderConfig,
@@ -1455,11 +1453,13 @@ export default function App() {
 
   // Export current month report to Excel (.xlsx)
   const handleExportMonthExcel = async () => {
+    const { exportMonthExcelReport } = await import('./utils/excelExporter');
     await exportMonthExcelReport(currentMonth, monthData);
   };
 
   // Export current month report to PDF (.pdf)
   const handleExportMonthPdf = async () => {
+    const { exportMonthPdfReport } = await import('./utils/pdfExporter');
     await exportMonthPdfReport(currentMonth, monthData);
   };
 
@@ -1845,6 +1845,7 @@ export default function App() {
                 dailyDutyHours={salarySettings.dailyDutyHours}
                 activeSections={monthData.sections}
                 onSelectDayNumber={handleSelectDayNumber}
+                onSelectMonth={handleSelectMonth}
                 onToggleHoliday={handleToggleHoliday}
                 onToggleLeave={handleToggleLeave}
                 onToggleHalfDay={handleToggleHalfDay}

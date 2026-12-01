@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { MonthData, SalarySettings } from '../types';
 import { calculateMonthlySalary } from '../utils/salaryCalculator';
-import { exportSalarySlipPdf, printSalarySlipPdf } from '../utils/pdfExporter';
 import { getMonthIndex } from '../utils/dateUtils';
 
 interface SalarySlipModalProps {
@@ -149,6 +148,7 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
   const handlePrint = async () => {
     try {
       setIsPrinting(true);
+      const { printSalarySlipPdf } = await import('../utils/pdfExporter');
       await printSalarySlipPdf(selectedMonth, monthData, settings);
     } catch (err) {
       console.error('Failed to print salary slip PDF, falling back to window.print():', err);
@@ -161,6 +161,7 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
   const handleDownloadPdf = async () => {
     try {
       setIsDownloading(true);
+      const { exportSalarySlipPdf } = await import('../utils/pdfExporter');
       await exportSalarySlipPdf(selectedMonth, monthData, settings);
     } catch (err) {
       console.error('Failed to download salary slip PDF:', err);
