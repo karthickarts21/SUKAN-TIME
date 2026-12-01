@@ -3,7 +3,6 @@ import {
   BarChart3,
   Clock,
   Home,
-  Menu,
   User,
   Wallet,
 } from 'lucide-react';
@@ -17,22 +16,22 @@ interface HeaderProps {
   activeTab?: MobileTab;
   subViewOrigin?: 'home' | 'profile';
   onChangeTab?: (tab: MobileTab) => void;
-  onOpenMenu?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  selectedMonth,
+  selectedYear,
   hasSavedData,
   activeTab = 'home',
   subViewOrigin = 'home',
   onChangeTab,
-  onOpenMenu,
 }) => {
   const showSavedStatus = hasSavedData && activeTab === 'attendance';
 
   return (
     <header className="w-full pb-3 border-b border-slate-200/80">
       <div className="flex items-center justify-between gap-2.5 w-full">
-        {/* LEFT: SalaryBro BRANDING + CLEAR SAVED STATUS */}
+        {/* BRANDING */}
         <div className="flex items-center gap-2.5 min-w-0">
           <img
             src="/logo.png"
@@ -43,14 +42,6 @@ export const Header: React.FC<HeaderProps> = ({
             <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-none whitespace-nowrap">
               SalaryBro
             </h1>
-            {showSavedStatus && (
-              <>
-                <span className="text-slate-300" aria-hidden="true">·</span>
-                <span className="text-xs font-semibold text-emerald-700 whitespace-nowrap shrink-0">
-                  Saved
-                </span>
-              </>
-            )}
           </div>
         </div>
 
@@ -121,18 +112,13 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
         )}
 
-        {/* RIGHT ZONE: MENU BAR ICON */}
-        {onOpenMenu && (
-          <button
-            type="button"
-            onClick={onOpenMenu}
-            className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-indigo-50 active:bg-indigo-100 border border-slate-200/90 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0"
-            title="Open Menu & Daily Reminder"
-            aria-label="Open Menu"
-          >
-            <Menu className="w-4.5 h-4.5" />
-          </button>
-        )}
+        {/* RIGHT ZONE: LIVE MONTH STATUS BADGE */}
+        <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-slate-50 to-indigo-50/50 border border-slate-200/90 text-xs font-mono font-semibold text-slate-800 shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="capitalize">{selectedMonth} {selectedYear}</span>
+          </div>
+        </div>
       </div>
     </header>
   );

@@ -1727,7 +1727,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-100 via-[#F1F5F9] to-slate-100/80 p-2.5 sm:p-3.5 pb-20 xl:pb-3.5 flex flex-col w-full">
       {/* 1. OVERALL APPLICATION CONTAINER */}
-      <div className="w-full max-w-[1600px] mx-auto bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 rounded-none sm:rounded-3xl p-0 sm:p-3.5 xl:p-4 shadow-none sm:shadow-[0_1px_3px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(15,23,42,0.08)] flex flex-col gap-3">
+      <div className="w-full bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 rounded-none sm:rounded-3xl p-0 sm:p-3.5 xl:p-4 shadow-none sm:shadow-[0_1px_3px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(15,23,42,0.08)] flex flex-col gap-3">
         {/* 2. TOP HEADER (Branding, Desktop Nav, Attendance Month Switcher & Right Menu Bar Icon) */}
         <Header
           selectedMonth={currentMonth}
@@ -1737,7 +1737,6 @@ export default function App() {
           activeTab={mobileTab}
           subViewOrigin={subViewOrigin}
           onChangeTab={handleNavTabChange}
-          onOpenMenu={() => setIsMenuOpen(true)}
         />
 
         {/* DAILY 7:30 PM TIME UPDATE REMINDER NOTIFICATION BANNER */}
@@ -1844,6 +1843,7 @@ export default function App() {
                 manualHalfDays={monthData.manualHalfDays || []}
                 dailyDutyHours={salarySettings.dailyDutyHours}
                 activeSections={monthData.sections}
+                hasSavedData={hasSavedDataForCurrentDay}
                 onSelectDayNumber={handleSelectDayNumber}
                 onSelectMonth={handleSelectMonth}
                 onToggleHoliday={handleToggleHoliday}

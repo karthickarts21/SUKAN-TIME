@@ -32,6 +32,7 @@ interface DateSelectorProps {
   manualHalfDays?: number[];
   dailyDutyHours?: string;
   activeSections?: TimeEntry[];
+  hasSavedData?: boolean;
   onSelectDayNumber: (dayNumber: number) => void;
   onSelectMonth?: (month: string, year?: number) => void;
   onToggleHoliday?: (dayNumber: number) => void;
@@ -48,6 +49,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
   manualHalfDays = [],
   dailyDutyHours = '08:30',
   activeSections,
+  hasSavedData = false,
   onSelectDayNumber,
   onSelectMonth,
   onToggleHoliday,
@@ -168,16 +170,20 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
   return (
     <div className="w-full p-3.5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs">
       <div className="flex items-center justify-between mb-2.5 px-0.5 flex-wrap gap-2">
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
           <span className="text-xs font-bold tracking-wide text-slate-700">
             Day Selector
           </span>
+          {hasSavedData && (
+            <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+              <span className="text-slate-300">·</span>
+              <span>Saved</span>
+            </span>
+          )}
           {isCurrentSunday && (
             <span
-              className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold border ${
-                isCurrentSundayWorked
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : 'bg-sky-50 text-sky-800 border-sky-200'
+              className={`text-xs font-semibold ${
+                isCurrentSundayWorked ? 'text-emerald-700' : 'text-sky-700'
               }`}
             >
               Sunday (Holiday){isCurrentSundayWorked ? ' · Worked' : ''}
@@ -447,16 +453,16 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
             if (isSelected) {
               if (isSun) {
                 if (isSundayWorked) {
-                  return 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-500 ring-offset-1';
+                  return 'bg-emerald-600 text-white shadow-sm';
                 }
-                return 'bg-sky-600 text-white shadow-sm ring-2 ring-sky-500 ring-offset-1';
+                return 'bg-sky-600 text-white shadow-sm';
               }
-              if (isManualHol) return 'bg-amber-600 text-white shadow-sm ring-2 ring-amber-500 ring-offset-1';
-              if (isManualLev) return 'bg-rose-600 text-white shadow-sm ring-2 ring-rose-500 ring-offset-1';
-              if (isHalfDay) return 'bg-orange-500 text-white shadow-sm ring-2 ring-orange-500 ring-offset-1';
-              if (isLate) return 'bg-violet-600 text-white shadow-sm ring-2 ring-violet-500 ring-offset-1';
-              if (hasSavedData) return 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-500 ring-offset-1';
-              return 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-500 ring-offset-1';
+              if (isManualHol) return 'bg-amber-600 text-white shadow-sm';
+              if (isManualLev) return 'bg-rose-600 text-white shadow-sm';
+              if (isHalfDay) return 'bg-orange-500 text-white shadow-sm';
+              if (isLate) return 'bg-violet-600 text-white shadow-sm';
+              if (hasSavedData) return 'bg-emerald-600 text-white shadow-sm';
+              return 'bg-indigo-600 text-white shadow-sm';
             }
 
             if (isSun) {
