@@ -1,390 +1,371 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  BarChart3,
   Calendar,
   ChevronDown,
-  Cloud,
-  FileSpreadsheet,
-  FileText,
-  RotateCcw,
-  Sliders,
-  Smartphone,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Home,
+  Menu,
   User,
   Wallet,
 } from 'lucide-react';
-import { User as FirebaseUser } from 'firebase/auth';
-import { MONTHS } from '../utils/storage';
-import { usePWAInstall } from '../hooks/usePWAInstall';
+import { getCurrentMonthName, MONTHS } from '../utils/storage';
+import { MobileTab } from './MobileBottomNav';
 
 interface HeaderProps {
-  date: string;
-  onDateChange: (newDate: string) => void;
   selectedMonth: string;
-  onSelectMonth: (month: string) => void;
+  selectedYear: number;
+  onSelectMonth: (month: string, year?: number) => void;
   hasSavedData: boolean;
-  onSave?: () => void;
-  onExportExcel: () => void;
-  onExportPdf: () => void;
-  onClearCurrentMonth: () => void;
-  onOpenSalarySettings?: () => void;
-  lastSavedNotice?: string;
-  currentUser?: FirebaseUser | null;
-  onOpenAuth?: () => void;
-  isSyncing?: boolean;
-  syncStatus?: 'connected' | 'syncing' | 'offline' | 'error' | 'disconnected';
+  activeTab?: MobileTab;
+  subViewOrigin?: 'home' | 'profile';
+  onChangeTab?: (tab: MobileTab) => void;
+  onOpenMenu?: () => void;
 }
 
+const FULL_MONTH_LABELS: Record<string, string> = {
+  JANUARY: 'January',
+  FEBRUARY: 'February',
+  MARCH: 'March',
+  APRIL: 'April',
+  MAY: 'May',
+  JUNE: 'June',
+  JULY: 'July',
+  AUGUST: 'August',
+  SEPTEMBER: 'September',
+  OCTOBER: 'October',
+  NOVEMBER: 'November',
+  DECEMBER: 'December',
+};
+
+const YEAR_OPTIONS = Array.from({ length: 16 }, (_, i) => 2020 + i);
+
 export const Header: React.FC<HeaderProps> = ({
-  date,
-  onDateChange,
   selectedMonth,
+  selectedYear,
   onSelectMonth,
   hasSavedData,
-  onExportExcel,
-  onExportPdf,
-  onClearCurrentMonth,
-  onOpenSalarySettings,
-  currentUser,
-  onOpenAuth,
-  isSyncing = false,
-  syncStatus = 'connected',
+  activeTab = 'home',
+  subViewOrigin = 'home',
+  onChangeTab,
+  onOpenMenu,
 }) => {
-  const dateInputRef = useRef<HTMLInputElement>(null);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const { isInstallable, isInstalled, promptInstall } = usePWAInstall();
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState<number>(selectedYear);
 
-  // Close dropdown on click outside
+  // Sync picker year whenever selectedYear changes externally
   useEffect(() => {
+    setPickerYear(selectedYear);
+  }, [selectedYear]);
+
+  // Close picker on outside click or Escape key
+  useEffect(() => {
+    if (!isPickerOpen) return;
+
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.closest('[data-profile-dropdown]')) {
-        setIsProfileOpen(false);
+      if (!target.closest('[data-month-year-picker]')) {
+        setIsPickerOpen(false);
       }
     };
-    if (isProfileOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsPickerOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isProfileOpen]);
+  }, [isPickerOpen]);
 
-  // Format date for display: "2026-06-23" -> "23 JUN 2026"
-  const formattedDateDisplay = (() => {
-    if (!date) return 'Select Date';
-    try {
-      const parts = date.split('-');
-      if (parts.length === 3) {
-        const year = parts[0];
-        const monthNum = parseInt(parts[1], 10) - 1;
-        const day = parts[2].padStart(2, '0');
-        const monthShort = MONTHS[monthNum]?.slice(0, 3) || 'MTH';
-        return `${day} ${monthShort} ${year}`;
-      }
-    } catch {
-      // fallback
+  const showMonthSwitcher = activeTab === 'attendance';
+  const monthShortTitle =
+    selectedMonth.charAt(0).toUpperCase() + selectedMonth.slice(1, 3).toLowerCase();
+  const yearTwoDigit = String(selectedYear).slice(-2);
+  const currentMonthIdx = MONTHS.indexOf(selectedMonth as (typeof MONTHS)[number]);
+
+  const handlePrevMonth = () => {
+    if (currentMonthIdx > 0) {
+      onSelectMonth(MONTHS[currentMonthIdx - 1], selectedYear);
+    } else {
+      onSelectMonth(MONTHS[MONTHS.length - 1], selectedYear - 1);
     }
-    return date;
-  })();
+  };
 
-  // Render Top-Right Profile Icon Menu with Cloud Sync, Salary Settings, Report
-  const renderProfileMenu = () => (
-    <div className="relative shrink-0" data-profile-dropdown="true">
-      <button
-        type="button"
-        onClick={() => setIsProfileOpen(!isProfileOpen)}
-        className="relative p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white transition-all shadow-xs flex items-center gap-2 cursor-pointer group"
-        title="Profile Menu (Cloud Sync, Salary Settings, Reports)"
-        aria-expanded={isProfileOpen}
-      >
-        {/* User Avatar Circle */}
-        <div className="w-6 h-6 rounded-lg bg-neutral-800 text-emerald-400 border border-neutral-700 flex items-center justify-center text-xs font-bold font-mono">
-          {currentUser?.email ? currentUser.email[0].toUpperCase() : <User className="w-3.5 h-3.5 text-emerald-400" />}
-        </div>
+  const handleNextMonth = () => {
+    if (currentMonthIdx >= 0 && currentMonthIdx < MONTHS.length - 1) {
+      onSelectMonth(MONTHS[currentMonthIdx + 1], selectedYear);
+    } else {
+      onSelectMonth(MONTHS[0], selectedYear + 1);
+    }
+  };
 
-        {/* Username/Email label on desktop */}
-        <span className="hidden sm:inline text-xs font-bold tracking-tight text-neutral-200 group-hover:text-white max-w-[130px] truncate">
-          {currentUser?.email ? currentUser.email.split('@')[0] : 'Menu & Sync'}
-        </span>
+  const handlePickMonth = (monthUpper: string) => {
+    onSelectMonth(monthUpper, pickerYear);
+    setIsPickerOpen(false);
+  };
 
-        <ChevronDown className="w-3 h-3 text-neutral-400 group-hover:text-white transition-transform" />
-
-        {/* Live sync status dot */}
-        <span
-          className={`w-2.5 h-2.5 rounded-full absolute -top-0.5 -right-0.5 border-2 border-white ${
-            syncStatus === 'error'
-              ? 'bg-rose-500'
-              : syncStatus === 'offline'
-              ? 'bg-neutral-400'
-              : syncStatus === 'syncing' || isSyncing
-              ? 'bg-amber-500 animate-ping'
-              : currentUser
-              ? 'bg-emerald-500'
-              : 'bg-neutral-400'
-          }`}
-          title={`Cloud: ${syncStatus.toUpperCase()}`}
-        />
-      </button>
-
-      {/* DROPDOWN MENU */}
-      {isProfileOpen && (
-        <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-neutral-200/90 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95">
-          {/* USER INFO / CLOUD SYNC ITEM */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsProfileOpen(false);
-              onOpenAuth?.();
-            }}
-            className={`w-full text-left p-2.5 rounded-xl transition-colors flex items-center gap-3 cursor-pointer group border-b border-neutral-100 ${
-              !currentUser ? 'bg-emerald-50/70 hover:bg-emerald-100/80 border-emerald-200/60' : 'hover:bg-neutral-50'
-            }`}
-          >
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-              currentUser
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 group-hover:bg-emerald-600 group-hover:text-white'
-                : 'bg-emerald-600 text-white shadow-xs'
-            }`}>
-              <Cloud className="w-4 h-4" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between">
-                <span className={`text-xs font-bold ${!currentUser ? 'text-emerald-950 font-black' : 'text-neutral-900 group-hover:text-emerald-950'}`}>
-                  {currentUser ? 'Cloud Account' : 'Sign In / Sign Up'}
-                </span>
-                <span
-                  className={`text-[9px] font-bold px-1.5 py-0.2 rounded font-mono ${
-                    currentUser
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-emerald-600 text-white'
-                  }`}
-                >
-                  {currentUser ? 'Active' : 'Login'}
-                </span>
-              </div>
-              <span className="block text-[11px] text-neutral-500 truncate">
-                {currentUser?.email || 'Tap to sign in or create new account'}
-              </span>
-            </div>
-          </button>
-
-          {/* SALARY SETTINGS ITEM */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsProfileOpen(false);
-              onOpenSalarySettings?.();
-            }}
-            className="w-full text-left p-2.5 rounded-xl hover:bg-neutral-50 transition-colors flex items-center gap-3 cursor-pointer group mt-1"
-          >
-            <div className="w-8 h-8 rounded-lg bg-neutral-100 text-neutral-700 border border-neutral-200 flex items-center justify-center shrink-0 group-hover:bg-neutral-900 group-hover:text-white transition-colors">
-              <Wallet className="w-4 h-4" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <span className="block text-xs font-bold text-neutral-900 group-hover:text-neutral-950">
-                Salary Settings
-              </span>
-              <span className="block text-[11px] text-neutral-500">
-                Basic Pay, Duty Hours & Deductions
-              </span>
-            </div>
-          </button>
-
-          {/* INSTALL BROTIME PWA ITEM */}
-          {isInstallable && !isInstalled && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsProfileOpen(false);
-                promptInstall();
-              }}
-              className="w-full text-left p-2.5 rounded-xl bg-amber-50/70 hover:bg-amber-100/80 text-amber-900 border border-amber-200/80 transition-colors flex items-center gap-3 cursor-pointer group mt-1"
-            >
-              <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                <Smartphone className="w-4 h-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <span className="block text-xs font-bold text-amber-950">
-                  Install SalaryBro App
-                </span>
-                <span className="block text-[10px] text-amber-700">
-                  Add to Home Screen (Standalone App)
-                </span>
-              </div>
-            </button>
-          )}
-
-          {/* REPORTS SUBHEADER */}
-          <div className="px-2.5 pt-2 pb-1 mt-1 border-t border-neutral-100 flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-              Reports & Exports ({selectedMonth})
-            </span>
-          </div>
-
-          {/* EXCEL REPORT */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsProfileOpen(false);
-              onExportExcel();
-            }}
-            className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-emerald-50 transition-colors flex items-center gap-2.5 cursor-pointer group"
-          >
-            <div className="w-6 h-6 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <span className="block text-xs font-bold text-neutral-900 group-hover:text-emerald-950">
-                Excel Spreadsheet
-              </span>
-              <span className="block text-[10px] text-neutral-500">.xlsx timesheet with formulas</span>
-            </div>
-          </button>
-
-          {/* PDF REPORT */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsProfileOpen(false);
-              onExportPdf();
-            }}
-            className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-rose-50 transition-colors flex items-center gap-2.5 cursor-pointer group"
-          >
-            <div className="w-6 h-6 rounded-md bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 group-hover:bg-rose-600 group-hover:text-white transition-colors">
-              <FileText className="w-3.5 h-3.5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <span className="block text-xs font-bold text-neutral-900 group-hover:text-rose-950">
-                PDF Document
-              </span>
-              <span className="block text-[10px] text-neutral-500">.pdf printable report</span>
-            </div>
-          </button>
-
-          {/* CLEAR MONTH (UTILITY) */}
-          <div className="pt-1 mt-1 border-t border-neutral-100">
-            <button
-              type="button"
-              onClick={() => {
-                setIsProfileOpen(false);
-                onClearCurrentMonth();
-              }}
-              className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-neutral-100 text-neutral-600 hover:text-rose-700 transition-colors flex items-center gap-2 cursor-pointer text-xs font-medium"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-neutral-400" />
-              <span>Clear {selectedMonth} Data</span>
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  const handleJumpToCurrentMonth = () => {
+    const realMonth = getCurrentMonthName();
+    const realYear = new Date().getFullYear();
+    setPickerYear(realYear);
+    onSelectMonth(realMonth, realYear);
+    setIsPickerOpen(false);
+  };
 
   return (
-    <header className="w-full pb-3 border-b border-neutral-200/90">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4">
-        {/* ROW 1: BRANDING + MOBILE PROFILE ICON */}
-        <div className="flex items-center justify-between gap-2 w-full lg:w-auto">
-          {/* BRANDING: SalaryBro with logo.png */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <img
-              src="/logo.png"
-              alt="SalaryBro Logo"
-              className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 bg-transparent border-0 shadow-none outline-none"
-            />
-            <div>
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <h1 className="text-base sm:text-2xl font-bold tracking-tight text-neutral-900 leading-tight">
-                  SalaryBro
-                </h1>
-                {hasSavedData && (
-                  <>
-                    <span className="text-neutral-300">·</span>
-                    <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-md text-emerald-800 bg-emerald-50 border border-emerald-200/70">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      Saved
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* MOBILE ONLY: PROFILE / AUTH CONTROLS ON TOP RIGHT */}
-          <div className="flex lg:hidden items-center gap-1.5">
-            {!currentUser && (
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-[11px] shadow-2xs transition-all flex items-center gap-1 cursor-pointer border border-emerald-500 shrink-0"
-                title="Sign In or Sign Up"
-              >
-                <User className="w-3 h-3 text-white" />
-                <span>Sign Up</span>
-              </button>
+    <header className="w-full pb-3 border-b border-slate-200/80">
+      <div className="flex items-center justify-between gap-2.5 w-full">
+        {/* LEFT: SalaryBro BRANDING */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src="/logo.png"
+            alt="SalaryBro Logo"
+            className="w-8 h-8 object-contain shrink-0 bg-transparent border-0 shadow-none outline-none"
+          />
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-none whitespace-nowrap">
+              SalaryBro
+            </h1>
+            {hasSavedData && showMonthSwitcher && (
+              <>
+                <span className="text-slate-300" aria-hidden="true">·</span>
+                <span className="text-xs font-semibold text-emerald-700 whitespace-nowrap">
+                  Saved
+                </span>
+              </>
             )}
-            {renderProfileMenu()}
           </div>
         </div>
 
-        {/* ROW 2 (MOBILE) / INLINE CONTROLS (DESKTOP) */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full lg:w-auto">
-          {/* DATE ICON PICKER & FULL MONTH SELECTOR */}
-          <div className="flex items-center gap-2 sm:gap-3 w-full lg:w-auto">
-            {/* 1. DATE ICON DISPLAY (NON-CLICKABLE AS REQUESTED) */}
-            <div className="relative shrink-0">
-              <div
-                className="h-9 px-2.5 bg-neutral-50 border border-neutral-200 rounded-lg flex items-center gap-1.5 shadow-2xs select-none"
-                title="Current Date"
-              >
-                <Calendar className="w-4 h-4 text-neutral-600 shrink-0" />
-                <span className="text-xs font-bold font-mono text-neutral-900 tabular-nums">
-                  {formattedDateDisplay}
-                </span>
-              </div>
-            </div>
-
-            {/* 2. MONTH SELECTOR (NO NAME TRUNCATION) */}
-            <div className="flex-1 sm:flex-initial flex items-center gap-1.5 min-w-[160px] sm:min-w-[180px]">
-              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-neutral-500 shrink-0">
-                MONTH:
-              </span>
-              <div className="relative flex-1 flex items-center bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 hover:border-neutral-300 rounded-lg px-2.5 py-1.5 shadow-2xs transition-colors">
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => onSelectMonth(e.target.value)}
-                  className="appearance-none bg-transparent w-full text-left pr-6 text-xs font-bold font-mono text-neutral-900 focus:outline-none cursor-pointer uppercase tracking-wider whitespace-nowrap"
-                  aria-label="Select Month"
+        {/* CENTER (DESKTOP xl+): PRIMARY NAVIGATION */}
+        {onChangeTab && (
+          <nav
+            className="hidden xl:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1"
+            aria-label="Primary Navigation"
+          >
+            {(() => {
+              const isProfileSubView =
+                subViewOrigin === 'profile' &&
+                (activeTab === 'salary' ||
+                  activeTab === 'loans' ||
+                  activeTab === 'yearly' ||
+                  activeTab === 'planner' ||
+                  activeTab === 'expenses');
+              return [
+                { id: 'home' as MobileTab, label: 'Home', icon: Home, isActive: activeTab === 'home' },
+                {
+                  id: 'attendance' as MobileTab,
+                  label: 'Attendance',
+                  icon: Clock,
+                  isActive: activeTab === 'attendance' || activeTab === 'monthLog',
+                },
+                {
+                  id: 'salary' as MobileTab,
+                  label: 'Salary',
+                  icon: Wallet,
+                  isActive:
+                    !isProfileSubView &&
+                    (activeTab === 'salary' ||
+                      activeTab === 'loans' ||
+                      activeTab === 'planner' ||
+                      activeTab === 'expenses'),
+                },
+                {
+                  id: 'yearly' as MobileTab,
+                  label: 'Yearly',
+                  icon: BarChart3,
+                  isActive: !isProfileSubView && activeTab === 'yearly',
+                },
+                {
+                  id: 'profile' as MobileTab,
+                  label: 'Profile',
+                  icon: User,
+                  isActive: activeTab === 'profile' || isProfileSubView,
+                },
+              ];
+            })().map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onChangeTab(item.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    item.isActive
+                      ? 'bg-white text-indigo-700 shadow-2xs ring-1 ring-slate-200/70'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
                 >
-                  {MONTHS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-neutral-500 absolute right-2 pointer-events-none" />
-              </div>
-            </div>
-          </div>
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
-          {/* DESKTOP ONLY: PROFILE / AUTH CONTROLS ON TOP RIGHT */}
-          <div className="hidden lg:flex items-center gap-2">
-            {!currentUser && (
+        {/* RIGHT ZONE: Attendance Month Switcher + Menu Bar Icon */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {showMonthSwitcher && (
+            <div className="relative flex items-center gap-1 shrink-0" data-month-year-picker="true">
+              {/* LEFT PREV MONTH BUTTON */}
               <button
                 type="button"
-                onClick={onOpenAuth}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs tracking-wide shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer border border-emerald-500 shrink-0"
-                title="Sign In or Sign Up"
+                onClick={handlePrevMonth}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-50 hover:bg-indigo-50 active:bg-indigo-100 border border-slate-200/90 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                title="Previous Month"
+                aria-label="Previous Month"
               >
-                <User className="w-3.5 h-3.5 text-white" />
-                <span>Sign In / Sign Up</span>
+                <ChevronLeft className="w-4 h-4" />
               </button>
+
+              {/* CENTER CLICKABLE MONTH + 2-DIGIT YEAR BUTTON (e.g. Nov 26) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setPickerYear(selectedYear);
+                  setIsPickerOpen((prev) => !prev);
+                }}
+                className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-xl border font-mono text-[11px] sm:text-xs font-extrabold tracking-tight flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap shadow-2xs ${
+                  isPickerOpen
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-slate-50 hover:bg-indigo-50 text-slate-900 hover:text-indigo-700 border-slate-200/90 hover:border-indigo-300'
+                }`}
+                title="Select Full Month & Year"
+                aria-expanded={isPickerOpen}
+                aria-haspopup="dialog"
+              >
+              <span>
+                {monthShortTitle} {yearTwoDigit}
+              </span>
+              <ChevronDown
+                className={`w-3 h-3 transition-transform duration-150 ${
+                  isPickerOpen ? 'rotate-180 text-indigo-100' : 'text-slate-400'
+                }`}
+              />
+            </button>
+
+              {/* RIGHT NEXT MONTH BUTTON */}
+              <button
+                type="button"
+                onClick={handleNextMonth}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-50 hover:bg-indigo-50 active:bg-indigo-100 border border-slate-200/90 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                title="Next Month"
+                aria-label="Next Month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+            {/* FULL MONTH & FULL YEAR PICKER POPOVER */}
+            {isPickerOpen && (
+              <div
+                className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white border border-slate-200/90 rounded-2xl shadow-[0_14px_38px_-10px_rgba(15,23,42,0.22)] p-3.5 z-50 space-y-3"
+                role="dialog"
+                aria-label="Select Month and Year"
+              >
+                {/* FULL YEAR SELECTOR ROW */}
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setPickerYear((y) => Math.max(2020, y - 1))}
+                    className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/85 text-slate-600 hover:text-indigo-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    aria-label="Previous Year"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+
+                  <div className="relative flex-1 flex items-center bg-slate-50 hover:bg-white border border-slate-200/90 focus-within:border-indigo-500 rounded-xl px-3 h-8">
+                    <Calendar className="w-3.5 h-3.5 text-indigo-600 mr-2 shrink-0" />
+                    <select
+                      value={pickerYear}
+                      onChange={(e) => setPickerYear(parseInt(e.target.value, 10))}
+                      className="appearance-none bg-transparent w-full text-center pr-4 font-mono text-xs font-extrabold text-slate-900 focus:outline-none cursor-pointer"
+                      aria-label="Select Full Year"
+                    >
+                      {YEAR_OPTIONS.map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 pointer-events-none" />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setPickerYear((y) => Math.min(2035, y + 1))}
+                    className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/85 text-slate-600 hover:text-indigo-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    aria-label="Next Year"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* FULL MONTH GRID (12 FULL MONTH NAMES) */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {MONTHS.map((m) => {
+                    const isSelected = m === selectedMonth && pickerYear === selectedYear;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => handlePickMonth(m)}
+                        className={`py-2 px-1.5 rounded-xl text-[11px] font-semibold transition-all cursor-pointer break-words leading-snug ${
+                          isSelected
+                            ? 'bg-indigo-600 text-white font-bold shadow-xs'
+                            : 'bg-slate-50/90 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200/75 hover:border-indigo-200'
+                        }`}
+                      >
+                        {FULL_MONTH_LABELS[m] || m}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* FOOTER QUICK ACTIONS */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={handleJumpToCurrentMonth}
+                    className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                  >
+                    Current Month
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsPickerOpen(false)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
             )}
-            {renderProfileMenu()}
           </div>
+          )}
+
+          {/* RIGHT-SIDE MENU BAR ICON */}
+          {onOpenMenu && (
+            <button
+              type="button"
+              onClick={onOpenMenu}
+              className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-indigo-50 active:bg-indigo-100 border border-slate-200/90 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0"
+              title="Open Menu & Daily Reminder"
+              aria-label="Open Menu"
+            >
+              <Menu className="w-4.5 h-4.5" />
+            </button>
+          )}
         </div>
       </div>
     </header>
   );
 };
-
-

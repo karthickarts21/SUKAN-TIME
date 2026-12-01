@@ -1,6 +1,6 @@
-import { DayRecord, MonthData, SalarySettings, MonthSalaryCalculation } from '../types';
+import { DayRecord, MonthData, SalarySettings, MonthSalaryCalculation, WeeklyHoursSummary } from '../types';
 import { getDaysInMonth, getMonthIndex, getYearFromDate, isPastOrToday } from './dateUtils';
-import { calculateTotalDuration, formatTotalMinutes } from './timeCalculator';
+import { calculateTotalDuration, formatSignedOtMinutes, formatTotalMinutes } from './timeCalculator';
 import { MONTHS } from './storage';
 
 export const SALARY_SETTINGS_KEY = 'BROTIME_SALARY_SETTINGS';
@@ -656,4 +656,164 @@ export function calculateMonthlySalary(
     bankTransferAmount,
     cashInHandAmount,
   };
+}
+
+/**
+ * Calculates weekly working hours breakdown (Sun–Sat calendar weeks) for a given month.
+ * Mirrors calculateMonthlySalary rules: excludes Sunday & manual Holiday worked hours from
+ * regular totals (tracking them separately as reference) so weekly sums reconcile exactly
+ * with the monthly Total Working Time.
+ */
+export function calculateWeeklyWorkingHours(
+  monthName: string,
+  monthObj: MonthData,
+  settings: SalarySettings
+): WeeklyHoursSummary[] {
+  const year = getYearFromDate(monthObj.date);
+  const totalDays = getDaysInMonth(monthName, year);
+  const mIdx = getMonthIndex(monthName);
+  const weeklyOffDay = settings.weeklyOff || 'Sunday';
+  const targetDayIdx = getDayOfWeekIndex(weeklyOffDay);
+
+  const manualHolidaySet = new Set(Array.isArray(monthObj.manualHolidays) ? monthObj.manualHolidays : []);
+  const manualHalfDaySet = new Set(Array.isArray(monthObj.manualHalfDays) ? monthObj.manualHalfDays : []);
+
+  const dutyMins = parseDutyHoursToMinutes(settings.dailyDutyHours || '08:30');
+  const halfDutyMinsThreshold = Math.floor(dutyMins / 2);
+
+  // Build active entries map matching calculateMonthlySalary
+  const dailyEntries = monthObj.dailyEntries || {};
+  const activeEntriesMap: Record<number, DayRecord> = {};
+  Object.entries(dailyEntries).forEach(([k, val]) => {
+    const dayNum = parseInt(k, 10);
+    if (!isNaN(dayNum) && val) {
+      activeEntriesMap[dayNum] = val;
+    }
+  });
+
+  const curDayNumber = parseInt(monthObj.date?.split('-')[2] || '0', 10);
+  if (curDayNumber >= 1 && curDayNumber <= totalDays && !activeEntriesMap[curDayNumber] && monthObj.sections) {
+    const hasActiveTimes = monthObj.sections.some(s => s.startTime && s.endTime);
+    if (hasActiveTimes) {
+      const activeCalc = calculateTotalDuration(monthObj.sections);
+      activeEntriesMap[curDayNumber] = {
+        date: `${monthName} Date ${curDayNumber}`,
+        dayNumber: curDayNumber,
+        sections: monthObj.sections,
+        durations: activeCalc.durations,
+        totalDuration: activeCalc.totalFormatted,
+        otDuration: activeCalc.otFormatted,
+        savedAt: '',
+      };
+    }
+  }
+
+  const now = new Date();
+  const isCurrentRealMonth = year === now.getFullYear() && mIdx === now.getMonth();
+  const currentRealDay = now.getDate();
+
+  const shortMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1, 3).toLowerCase();
+
+  // Partition 1..totalDays into Sun–Sat calendar weeks
+  const weekRanges: Array<{ startDay: number; endDay: number }> = [];
+  let currentStart = 1;
+  for (let d = 1; d <= totalDays; d++) {
+    const dayOfWeek = new Date(year, mIdx, d).getDay();
+    if (dayOfWeek === 6 || d === totalDays) {
+      weekRanges.push({ startDay: currentStart, endDay: d });
+      currentStart = d + 1;
+    }
+  }
+
+  return weekRanges.map((range, idx) => {
+    let scheduledWorkingDays = 0;
+    let scheduledMinutes = 0;
+    let workedDays = 0;
+    let halfDaysCount = 0;
+    let workedMinutes = 0;
+    let otMinutes = 0;
+    let shortageMinutes = 0;
+    let offDayWorkedMinutes = 0;
+    let offDayWorkedCount = 0;
+
+    for (let d = range.startDay; d <= range.endDay; d++) {
+      const dt = new Date(year, mIdx, d);
+      const isOffDay = dt.getDay() === targetDayIdx || manualHolidaySet.has(d);
+
+      if (!isOffDay) {
+        scheduledWorkingDays++;
+        scheduledMinutes += dutyMins;
+      }
+
+      const entry = activeEntriesMap[d];
+      if (!entry) continue;
+
+      const totals = calculateTotalDuration(entry.sections);
+
+      if (isOffDay) {
+        const hasAnyTime = entry.sections.some(
+          s => typeof s.startTime === 'string' && s.startTime.trim() !== '' && typeof s.endTime === 'string' && s.endTime.trim() !== ''
+        );
+        if (hasAnyTime || totals.totalMinutes > 0) {
+          offDayWorkedCount++;
+          offDayWorkedMinutes += totals.totalMinutes;
+        }
+      } else {
+        workedMinutes += totals.totalMinutes;
+
+        const isManualHalf = manualHalfDaySet.has(d) || !!entry.isHalfDay;
+        const isHalfDay = isManualHalf || (totals.totalMinutes > 0 && totals.totalMinutes <= halfDutyMinsThreshold);
+
+        if (isHalfDay) {
+          if (totals.totalMinutes > halfDutyMinsThreshold) {
+            otMinutes += (totals.totalMinutes - halfDutyMinsThreshold);
+          } else if (totals.totalMinutes > 0 && totals.totalMinutes < halfDutyMinsThreshold) {
+            shortageMinutes += (halfDutyMinsThreshold - totals.totalMinutes);
+          }
+        } else {
+          if (totals.totalMinutes >= dutyMins) {
+            otMinutes += (totals.totalMinutes - dutyMins);
+          } else if (totals.totalMinutes > 0) {
+            shortageMinutes += (dutyMins - totals.totalMinutes);
+          }
+        }
+
+        if (totals.totalMinutes > 0 || isManualHalf) {
+          if (isHalfDay) {
+            workedDays += 0.5;
+            halfDaysCount++;
+          } else {
+            workedDays += 1;
+          }
+        }
+      }
+    }
+
+    const netOtMinutes = otMinutes - shortageMinutes;
+
+    return {
+      weekNumber: idx + 1,
+      startDay: range.startDay,
+      endDay: range.endDay,
+      dateRangeLabel:
+        range.startDay === range.endDay
+          ? `${shortMonth} ${range.startDay}`
+          : `${shortMonth} ${range.startDay}–${range.endDay}`,
+      scheduledWorkingDays,
+      scheduledMinutes,
+      workedDays,
+      halfDaysCount,
+      workedMinutes,
+      workedFormatted: formatTotalMinutes(workedMinutes),
+      otMinutes,
+      shortageMinutes,
+      netOtMinutes,
+      netOtFormatted: formatSignedOtMinutes(netOtMinutes),
+      offDayWorkedMinutes,
+      offDayWorkedFormatted: formatTotalMinutes(offDayWorkedMinutes),
+      offDayWorkedCount,
+      isCurrentWeek:
+        isCurrentRealMonth && currentRealDay >= range.startDay && currentRealDay <= range.endDay,
+    };
+  });
 }

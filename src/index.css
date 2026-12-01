@@ -2,9 +2,13 @@
 
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #F6F7F9;
-    color: #171717;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #F1F5F9;
+    color: #0F172A;
+  }
+
+  .font-display {
+    font-family: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   code, kbd, samp, pre, .font-mono {
@@ -12,10 +16,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Simple clean scrollbars */
+  /* Subtle refined scrollbars */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
   }
 
   ::-webkit-scrollbar {
@@ -28,12 +32,12 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(156, 163, 175, 0.4);
+    background: rgba(148, 163, 184, 0.4);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(107, 114, 128, 0.7);
+    background: rgba(100, 116, 139, 0.65);
   }
 }
 

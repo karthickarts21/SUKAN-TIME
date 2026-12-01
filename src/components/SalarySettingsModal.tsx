@@ -200,31 +200,31 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#F6F7F9] sm:bg-neutral-900/60 sm:backdrop-blur-xs flex sm:items-center sm:justify-center overflow-y-auto sm:overflow-hidden sm:p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 bg-[#F1F5F9] sm:bg-slate-950/55 sm:backdrop-blur-sm flex sm:items-center sm:justify-center overflow-y-auto sm:overflow-hidden sm:p-4 animate-in fade-in duration-200">
       <div
-        className="w-full h-full sm:h-auto sm:max-h-[92vh] sm:max-w-4xl bg-white sm:border sm:border-neutral-200/90 sm:rounded-2xl sm:shadow-2xl flex flex-col overflow-hidden animate-in sm:zoom-in-95 duration-200"
+        className="w-full h-full sm:h-auto sm:max-h-[92vh] sm:max-w-4xl bg-white sm:border sm:border-slate-200/90 sm:rounded-2xl sm:shadow-2xl flex flex-col overflow-hidden animate-in sm:zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
       >
         {/* TOP MODAL HEADER BAR */}
-        <header className="sticky top-0 z-20 bg-neutral-900 border-b border-neutral-800 px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between shadow-2xs shrink-0 text-white">
+        <header className="sticky top-0 z-20 bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950 border-b border-slate-800 px-3 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between shadow-2xs shrink-0 text-white">
           <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={handleRequestClose}
-              className="p-1.5 sm:hidden bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer border border-neutral-700"
+              className="p-1.5 sm:hidden bg-white/10 hover:bg-white/15 text-slate-200 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer border border-white/10"
               title="Back to Calculator"
               aria-label="Back to Calculator"
             >
-              <ArrowLeft className="w-5 h-5 text-neutral-300" />
+              <ArrowLeft className="w-5 h-5 text-slate-200" />
             </button>
-            <div className="flex items-center gap-2">
-              <div className="hidden sm:flex w-7 h-7 rounded-lg bg-neutral-800 text-emerald-400 items-center justify-center font-bold text-sm shadow-xs shrink-0 border border-neutral-700">
+            <div className="flex items-center gap-2.5">
+              <div className="hidden sm:flex w-7 h-7 rounded-lg bg-indigo-500/20 text-emerald-400 items-center justify-center font-display font-bold text-sm shrink-0 border border-indigo-400/30">
                 ₹
               </div>
-              <h1 className="text-sm sm:text-base font-bold text-white tracking-tight leading-none flex items-center gap-1.5">
+              <h1 className="font-display text-sm sm:text-base font-bold text-white tracking-tight leading-none flex items-center gap-2">
                 <span>Salary Settings</span>
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 uppercase tracking-wider">
                   {selectedMonth}
                 </span>
               </h1>
@@ -242,7 +242,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
             <button
               type="button"
               onClick={handleRequestClose}
-              className="p-1.5 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-xl transition-colors cursor-pointer"
+              className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
               title="Close"
               aria-label="Close Salary Settings"
             >
@@ -252,9 +252,9 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
         </header>
 
         {/* MODAL BODY CONTENT - SCROLLABLE ON OVERFLOW */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-[#F6F7F9]/50 sm:bg-neutral-50/30">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#F1F5F9]/70 sm:bg-slate-50/50">
         {/* SECTION 1: SETTINGS FORM */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-neutral-200/90 shadow-xs">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/85 shadow-2xs">
           {/* 1. BASIC SALARY */}
           <div className="space-y-1.5">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-neutral-600 flex items-center gap-1">
@@ -550,11 +550,11 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
           </div>
 
           {/* SECTION 2: LIVE SALARY BREAKDOWN & PAYSLIP FOR SELECTED MONTH */}
-          <div className="border border-neutral-200 rounded-xl overflow-hidden bg-white shadow-xs">
-            <div className="bg-neutral-900 text-white px-4 py-2.5 flex items-center justify-between">
+          <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs">
+            <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950 text-white px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-emerald-400" />
-                <span className="text-xs font-bold uppercase tracking-wider">
+                <span className="font-display text-xs font-bold uppercase tracking-wider">
                   Monthly Payslip — {selectedMonth} {salaryCalc.year}
                 </span>
               </div>
@@ -714,7 +714,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
                       <span className="font-bold text-xs text-rose-950 block">
                         Total Deductions
                       </span>
-                      <span className="text-[10px] text-rose-700 block mt-0.5 truncate">
+                      <span className="text-[10px] text-rose-700 block mt-0.5 break-words leading-snug">
                         PF ₹{salaryCalc.pf} · ESI ₹{salaryCalc.esi} · Adv ₹{salaryCalc.advance} · Leave Inc ₹{salaryCalc.otherDeduction}
                       </span>
                     </div>
@@ -974,22 +974,22 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
         </main>
 
         {/* MODAL BOTTOM ACTION BAR */}
-        <footer className="sticky bottom-0 z-20 bg-white border-t border-neutral-200/90 px-4 sm:px-6 py-3 flex items-center justify-end sm:justify-between shadow-xs shrink-0">
-          <span className="hidden sm:inline text-xs text-neutral-500 font-medium">
+        <footer className="sticky bottom-0 z-20 bg-white border-t border-slate-200/80 px-4 sm:px-6 py-3.5 flex items-center justify-end sm:justify-between shadow-2xs shrink-0">
+          <span className="hidden sm:inline text-xs text-slate-500 font-medium">
             SalaryBro · HR Configuration
           </span>
           <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
             <button
               type="button"
               onClick={handleRequestClose}
-              className="flex-1 sm:flex-none px-4 py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-bold uppercase tracking-wider rounded-xl transition-colors cursor-pointer border border-neutral-200 text-center"
+              className="flex-1 sm:flex-none px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold uppercase tracking-wider rounded-xl transition-colors cursor-pointer border border-slate-200 text-center"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="flex-1 sm:flex-none px-5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-colors cursor-pointer shadow-xs text-center flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none px-5 py-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-colors cursor-pointer shadow-sm shadow-indigo-600/20 text-center flex items-center justify-center gap-1.5"
             >
               <Save className="w-3.5 h-3.5" />
               <span>Save Changes</span>
@@ -1001,22 +1001,22 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
       {/* UNSAVED CHANGES CONFIRMATION MODAL */}
       {showDiscardConfirm && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-neutral-900/60 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm animate-in fade-in"
           onClick={() => setShowDiscardConfirm(false)}
         >
           <div
-            className="w-full max-w-sm bg-white rounded-2xl p-5 shadow-2xl border border-neutral-200 space-y-4 animate-in zoom-in-95"
+            className="w-full max-w-sm bg-white rounded-2xl p-5 shadow-2xl border border-slate-200/90 space-y-4 animate-in zoom-in-95"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/80 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-neutral-900">Discard Changes?</h3>
-                <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
+                <h3 className="font-display text-sm font-bold text-slate-900">Discard Changes?</h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                   You have unsaved changes in Salary Settings. Are you sure you want to discard them?
                 </p>
               </div>
@@ -1025,7 +1025,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowDiscardConfirm(false)}
-                className="flex-1 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 rounded-xl border border-neutral-200 transition-colors cursor-pointer text-center"
+                className="flex-1 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer text-center"
               >
                 Keep Editing
               </button>
@@ -1035,7 +1035,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
                   setShowDiscardConfirm(false);
                   onClose();
                 }}
-                className="flex-1 py-2 text-xs font-bold uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-xl transition-colors cursor-pointer shadow-xs text-center"
+                className="flex-1 py-2 text-xs font-bold uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-xl transition-colors cursor-pointer shadow-sm shadow-rose-600/20 text-center"
               >
                 Yes, Discard
               </button>

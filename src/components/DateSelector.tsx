@@ -82,59 +82,59 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
   const savedCount = Object.keys(dailyEntries).length;
 
   return (
-    <div className="w-full p-2.5 sm:p-3 bg-white border border-neutral-200/80 rounded-xl shadow-xs">
-      <div className="flex items-center justify-between mb-2 px-1 flex-wrap gap-2">
+    <div className="w-full p-3.5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs">
+      <div className="flex items-center justify-between mb-2.5 px-0.5 flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-bold uppercase tracking-wider text-neutral-600">
+          <span className="text-xs font-bold tracking-wide text-slate-700">
             Day Selector
           </span>
           {isCurrentSunday && (
             <span
-              className={`px-1.5 py-0.5 rounded text-[9px] font-bold border uppercase tracking-tight ${
+              className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold border ${
                 isCurrentSundayWorked
-                  ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                  : 'bg-blue-100 text-blue-900 border-blue-300'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-sky-50 text-sky-800 border-sky-200'
               }`}
             >
-              Sunday (Holiday){isCurrentSundayWorked ? ' • Worked' : ''}
+              Sunday (Holiday){isCurrentSundayWorked ? ' · Worked' : ''}
             </span>
           )}
           {isCurrentManualHoliday && !isCurrentSunday && (
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase tracking-tight flex items-center gap-1">
-              <Palmtree className="w-2.5 h-2.5 text-amber-700" />
+            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+              <Palmtree className="w-3 h-3 text-amber-600" />
               <span>Manual Holiday</span>
             </span>
           )}
           {isCurrentManualLeave && !isCurrentSunday && !isCurrentManualHoliday && (
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-900 border border-rose-300 uppercase tracking-tight flex items-center gap-1">
-              <UserX className="w-2.5 h-2.5 text-rose-700" />
+            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200 flex items-center gap-1">
+              <UserX className="w-3 h-3 text-rose-600" />
               <span>Unpaid Leave</span>
             </span>
           )}
           {isCurrentHalfDay && (
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-orange-100 text-orange-950 border border-orange-400 uppercase tracking-tight flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-orange-50 text-orange-900 border border-orange-200 flex items-center gap-1">
               <span>½ Half Day</span>
             </span>
           )}
           {isCurrentLate && (
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-100 text-purple-900 border border-purple-300 uppercase tracking-tight flex items-center gap-1">
-              <ClockAlert className="w-2.5 h-2.5 text-purple-700" />
+            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-violet-50 text-violet-800 border border-violet-200 flex items-center gap-1">
+              <ClockAlert className="w-3 h-3 text-violet-600" />
               <span>Late (&gt;9:40 AM)</span>
             </span>
           )}
         </div>
 
-        {/* Action buttons for Selected Day: Mark Holiday, Add Leave & Half Day */}
+        {/* Action buttons for Selected Day: Mark Holiday & Add Leave */}
         <div className="flex items-center gap-1.5">
           {/* Mark Holiday */}
           {!isCurrentSunday && onToggleHoliday && (
             <button
               type="button"
               onClick={() => onToggleHoliday(currentDayNum)}
-              className={`p-1.5 rounded-lg transition-all flex items-center justify-center cursor-pointer shadow-2xs ${
+              className={`p-1.5 rounded-xl transition-all flex items-center justify-center cursor-pointer ${
                 isCurrentManualHoliday
                   ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300'
-                  : 'bg-neutral-100 hover:bg-amber-50 text-neutral-600 hover:text-amber-800 border border-neutral-200 hover:border-amber-300'
+                  : 'bg-slate-50 hover:bg-amber-50 text-slate-600 hover:text-amber-800 border border-slate-200 hover:border-amber-200'
               }`}
               title={
                 isCurrentManualHoliday
@@ -149,7 +149,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
             >
               <Palmtree
                 className={`w-4 h-4 ${
-                  isCurrentManualHoliday ? 'text-amber-700' : 'text-neutral-500'
+                  isCurrentManualHoliday ? 'text-amber-700' : 'text-slate-500'
                 }`}
               />
             </button>
@@ -160,10 +160,10 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
             <button
               type="button"
               onClick={() => onToggleLeave(currentDayNum)}
-              className={`p-1.5 rounded-lg transition-all flex items-center justify-center cursor-pointer shadow-2xs ${
+              className={`p-1.5 rounded-xl transition-all flex items-center justify-center cursor-pointer ${
                 isCurrentManualLeave
                   ? 'bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300'
-                  : 'bg-neutral-100 hover:bg-rose-50 text-neutral-600 hover:text-rose-800 border border-neutral-200 hover:border-rose-300'
+                  : 'bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-800 border border-slate-200 hover:border-rose-200'
               }`}
               title={
                 isCurrentManualLeave
@@ -178,13 +178,13 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
             >
               <UserX
                 className={`w-4 h-4 ${
-                  isCurrentManualLeave ? 'text-rose-700' : 'text-neutral-500'
+                  isCurrentManualLeave ? 'text-rose-700' : 'text-slate-500'
                 }`}
               />
             </button>
           )}
 
-          <span className="text-[10px] font-mono text-neutral-400 font-bold ml-1 hidden sm:inline">
+          <span className="text-[11px] font-mono text-slate-400 font-semibold ml-1 hidden sm:inline tabular-nums">
             {savedCount}/{totalDaysInMonth}
           </span>
         </div>
@@ -195,10 +195,10 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
         {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((dayName, idx) => (
           <div
             key={dayName}
-            className={`py-1 text-[10px] font-extrabold tracking-wider rounded-md border ${
+            className={`py-1.5 text-[10px] font-bold tracking-wider rounded-lg border ${
               idx === 0
-                ? 'bg-blue-50 text-blue-700 border-blue-200/80'
-                : 'bg-neutral-100/80 text-neutral-600 border-neutral-200/60'
+                ? 'bg-sky-50 text-sky-700 border-sky-200/80'
+                : 'bg-slate-50 text-slate-500 border-slate-200/70'
             }`}
           >
             {dayName}
@@ -212,7 +212,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
         {Array.from({ length: firstDayOfWeekIndex }).map((_, idx) => (
           <div
             key={`empty-offset-${idx}`}
-            className="sm:hidden min-h-[44px] rounded-md border border-neutral-100/50 bg-neutral-50/20"
+            className="sm:hidden min-h-[44px] rounded-xl border border-slate-100/80 bg-slate-50/40"
           />
         ))}
 
@@ -257,44 +257,44 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
             if (isSelected) {
               if (isSun) {
                 if (isSundayWorked) {
-                  return 'bg-emerald-700 text-white shadow-xs ring-2 ring-emerald-600 ring-offset-1';
+                  return 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-500 ring-offset-1';
                 }
-                return 'bg-blue-600 text-white shadow-xs ring-2 ring-blue-500 ring-offset-1';
+                return 'bg-sky-600 text-white shadow-sm ring-2 ring-sky-500 ring-offset-1';
               }
-              if (isManualHol) return 'bg-amber-600 text-white shadow-xs ring-2 ring-amber-500 ring-offset-1';
-              if (isManualLev) return 'bg-rose-600 text-white shadow-xs ring-2 ring-rose-500 ring-offset-1';
-              if (isHalfDay) return 'bg-orange-500 text-white shadow-xs ring-2 ring-orange-500 ring-offset-1';
-              if (isLate) return 'bg-purple-700 text-white shadow-xs ring-2 ring-purple-600 ring-offset-1';
-              if (hasSavedData) return 'bg-emerald-700 text-white shadow-xs ring-2 ring-emerald-600 ring-offset-1';
-              return 'bg-neutral-900 text-white shadow-xs ring-2 ring-neutral-900 ring-offset-1';
+              if (isManualHol) return 'bg-amber-600 text-white shadow-sm ring-2 ring-amber-500 ring-offset-1';
+              if (isManualLev) return 'bg-rose-600 text-white shadow-sm ring-2 ring-rose-500 ring-offset-1';
+              if (isHalfDay) return 'bg-orange-500 text-white shadow-sm ring-2 ring-orange-500 ring-offset-1';
+              if (isLate) return 'bg-violet-600 text-white shadow-sm ring-2 ring-violet-500 ring-offset-1';
+              if (hasSavedData) return 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-500 ring-offset-1';
+              return 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-500 ring-offset-1';
             }
 
             if (isSun) {
               if (isSundayWorked) {
-                return 'bg-emerald-50/95 text-emerald-950 border-2 border-emerald-500 hover:bg-emerald-100 shadow-2xs font-bold';
+                return 'bg-emerald-50 text-emerald-950 border-2 border-emerald-500 hover:bg-emerald-100 shadow-2xs font-bold';
               }
-              return 'bg-blue-50/80 text-blue-800 border border-blue-200 hover:bg-blue-100 hover:text-blue-950';
+              return 'bg-sky-50/80 text-sky-800 border border-sky-200 hover:bg-sky-100 hover:text-sky-950';
             }
             if (isManualHol) {
               return hasSavedData
                 ? 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100'
-                : 'bg-amber-50/60 text-amber-800 border border-amber-300 hover:bg-amber-100 hover:text-amber-950';
+                : 'bg-amber-50/60 text-amber-800 border border-amber-200/90 hover:bg-amber-100 hover:text-amber-950';
             }
             if (isManualLev) {
               return hasSavedData
-                ? 'bg-rose-100 text-rose-950 border border-rose-300 hover:bg-rose-200'
-                : 'bg-rose-50/70 text-rose-800 border border-rose-300 hover:bg-rose-100 hover:text-rose-950';
+                ? 'bg-rose-100/90 text-rose-950 border border-rose-300 hover:bg-rose-200'
+                : 'bg-rose-50/75 text-rose-800 border border-rose-200/90 hover:bg-rose-100 hover:text-rose-950';
             }
             if (isHalfDay) {
-              return 'bg-orange-100 text-orange-950 border-2 border-orange-400 hover:bg-orange-200 shadow-2xs';
+              return 'bg-orange-50 text-orange-950 border-2 border-orange-400 hover:bg-orange-100 shadow-2xs';
             }
             if (isLate) {
-              return 'bg-purple-100 text-purple-950 border-2 border-purple-400 hover:bg-purple-200 shadow-2xs';
+              return 'bg-violet-50 text-violet-950 border-2 border-violet-400 hover:bg-violet-100 shadow-2xs';
             }
             if (hasSavedData) {
-              return 'bg-emerald-50/90 text-emerald-900 border border-emerald-300 hover:bg-emerald-100';
+              return 'bg-emerald-50/85 text-emerald-900 border border-emerald-300/90 hover:bg-emerald-100';
             }
-            return 'bg-neutral-50 text-neutral-600 border border-neutral-200/70 hover:bg-neutral-100 hover:text-neutral-900';
+            return 'bg-slate-50/70 text-slate-600 border border-slate-200/75 hover:bg-white hover:border-indigo-300 hover:text-slate-900';
           })();
 
           return (
@@ -308,7 +308,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                   onToggleHoliday(day);
                 }
               }}
-              className={`relative py-1 px-0.5 min-h-[46px] text-xs font-mono font-semibold rounded-md transition-all flex flex-col items-center justify-center cursor-pointer ${colorClasses}`}
+              className={`relative py-1 px-0.5 min-h-[46px] text-xs font-mono font-semibold rounded-xl transition-all duration-150 flex flex-col items-center justify-center cursor-pointer ${colorClasses}`}
               title={
                 isSun
                   ? `Day ${day}: Sunday (Holiday)${isSundayWorked ? ` - Worked${hasSavedData ? ` (${entry.totalDuration})` : ''}` : ''}`
@@ -333,8 +333,8 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                     : isSun
                     ? isSundayWorked
                       ? 'text-emerald-800 font-bold'
-                      : 'text-blue-700 font-bold'
-                    : 'text-neutral-500'
+                      : 'text-sky-700 font-bold'
+                    : 'text-slate-500'
                 }`}
               >
                 {getDayOfWeekName(day, selectedMonth, currentYear)}
@@ -348,7 +348,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                       ? 'text-white/90'
                       : isSundayWorked
                       ? 'text-emerald-800 font-bold'
-                      : 'text-blue-800'
+                      : 'text-sky-700'
                   }`}
                 >
                   Sun
@@ -359,7 +359,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
               {!isSun && isManualHol && (
                 <span
                   className={`text-[8px] leading-tight font-sans font-bold uppercase tracking-tighter ${
-                    isSelected ? 'text-amber-200' : 'text-amber-800'
+                    isSelected ? 'text-amber-100' : 'text-amber-800'
                   }`}
                 >
                   Hol
@@ -370,7 +370,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
               {!isSun && !isManualHol && isManualLev && (
                 <span
                   className={`text-[8px] leading-tight font-sans font-bold uppercase tracking-tighter ${
-                    isSelected ? 'text-rose-200' : 'text-rose-800'
+                    isSelected ? 'text-rose-100' : 'text-rose-700'
                   }`}
                 >
                   Leave
@@ -392,7 +392,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
               {!isSun && !isManualHol && !isManualLev && !isHalfDay && isLate && (
                 <span
                   className={`text-[8px] leading-tight font-sans font-bold uppercase tracking-tighter ${
-                    isSelected ? 'text-purple-200' : 'text-purple-800 font-extrabold'
+                    isSelected ? 'text-violet-100' : 'text-violet-800 font-extrabold'
                   }`}
                 >
                   Late
@@ -425,7 +425,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
 
       {/* Manual Holidays, Leaves & Half Days Quick Chips if any are marked */}
       {(manualHolidays.length > 0 || manualLeaves.length > 0 || manualHalfDays.length > 0) && (
-        <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center gap-3 flex-wrap">
+        <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center gap-3 flex-wrap">
           {manualHolidays.length > 0 && (
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1">
@@ -437,11 +437,11 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                   key={d}
                   type="button"
                   onClick={() => onToggleHoliday && onToggleHoliday(d)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-50 hover:bg-rose-50 text-amber-900 hover:text-rose-700 border border-amber-300 hover:border-rose-300 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-amber-50 hover:bg-rose-50 text-amber-900 hover:text-rose-700 border border-amber-200 hover:border-rose-300 transition-colors cursor-pointer"
                   title={`Click to unmark Day ${d} as Holiday`}
                 >
                   <span>Day {d}</span>
-                  <span className="text-[9px] text-neutral-400">×</span>
+                  <span className="text-[9px] text-slate-400">×</span>
                 </button>
               ))}
             </div>
@@ -458,11 +458,11 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                   key={d}
                   type="button"
                   onClick={() => onToggleLeave && onToggleLeave(d)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-rose-50 hover:bg-neutral-100 text-rose-900 hover:text-neutral-700 border border-rose-300 hover:border-neutral-300 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-rose-50 hover:bg-slate-100 text-rose-900 hover:text-slate-700 border border-rose-200 hover:border-slate-300 transition-colors cursor-pointer"
                   title={`Click to unmark Day ${d} as Leave`}
                 >
                   <span>Day {d}</span>
-                  <span className="text-[9px] text-neutral-400">×</span>
+                  <span className="text-[9px] text-slate-400">×</span>
                 </button>
               ))}
             </div>
@@ -479,11 +479,11 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                   key={d}
                   type="button"
                   onClick={() => onToggleHalfDay && onToggleHalfDay(d)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-orange-50 hover:bg-neutral-100 text-orange-950 hover:text-neutral-700 border border-orange-300 hover:border-neutral-300 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-orange-50 hover:bg-slate-100 text-orange-950 hover:text-slate-700 border border-orange-200 hover:border-slate-300 transition-colors cursor-pointer"
                   title={`Click to unmark Day ${d} as Half Day`}
                 >
                   <span>Day {d}</span>
-                  <span className="text-[9px] text-neutral-400">×</span>
+                  <span className="text-[9px] text-slate-400">×</span>
                 </button>
               ))}
             </div>

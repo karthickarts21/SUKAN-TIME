@@ -1,4 +1,4 @@
-import { AllMonthsData, AppStorage, MonthData, TimeEntry } from '../types';
+import { AdvanceLoanItem, AllMonthsData, AppStorage, ExpenseClaimItem, MonthData, TimeEntry } from '../types';
 
 export const STORAGE_KEY = 'TIME_CALCULATOR_DATA';
 
@@ -58,6 +58,7 @@ export function createDefaultMonthData(): MonthData {
       createEmptyTimeEntry(3),
     ],
     dailyEntries: {},
+    dailyNotes: {},
     manualHolidays: [],
     manualLeaves: [],
     manualHalfDays: [],
@@ -251,3 +252,71 @@ export function resetAllStorageData(): AppStorage {
   saveStorage(fresh);
   return fresh;
 }
+
+export const ADVANCE_LOAN_STORAGE_KEY = 'SALARYBRO_ADVANCES_LOANS';
+
+export function loadAdvanceLoans(): AdvanceLoanItem[] {
+  try {
+    const raw = localStorage.getItem(ADVANCE_LOAN_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item.id === 'string' && typeof item.principalAmount === 'number')
+      .map((item) => ({
+        ...item,
+        type: item.type === 'loan' ? 'loan' : 'advance',
+        repayments: Array.isArray(item.repayments) ? item.repayments : [],
+      }));
+  } catch (err) {
+    console.error('Failed to load advances/loans from localStorage', err);
+    return [];
+  }
+}
+
+export function saveAdvanceLoans(items: AdvanceLoanItem[]): void {
+  try {
+    localStorage.setItem(ADVANCE_LOAN_STORAGE_KEY, JSON.stringify(items));
+  } catch (err) {
+    console.error('Failed to save advances/loans to localStorage', err);
+  }
+}
+
+export function getAdvanceLoanPaid(item: AdvanceLoanItem): number {
+  if (!Array.isArray(item.repayments)) return 0;
+  return item.repayments.reduce((sum, r) => sum + (typeof r.amount === 'number' && r.amount > 0 ? r.amount : 0), 0);
+}
+
+export function getAdvanceLoanRemaining(item: AdvanceLoanItem): number {
+  return Math.max(0, Number((item.principalAmount - getAdvanceLoanPaid(item)).toFixed(2)));
+}
+
+export const EXPENSE_STORAGE_KEY = 'SALARYBRO_EXPENSE_CLAIMS';
+
+export function loadExpenseClaims(): ExpenseClaimItem[] {
+  try {
+    const raw = localStorage.getItem(EXPENSE_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item.id === 'string' && typeof item.amount === 'number')
+      .map((item) => ({
+        ...item,
+        isClaimed: Boolean(item.isClaimed),
+      }));
+  } catch (err) {
+    console.error('Failed to load expense claims from localStorage', err);
+    return [];
+  }
+}
+
+export function saveExpenseClaims(items: ExpenseClaimItem[]): void {
+  try {
+    localStorage.setItem(EXPENSE_STORAGE_KEY, JSON.stringify(items));
+  } catch (err) {
+    console.error('Failed to save expense claims to localStorage', err);
+  }
+}
+
+

@@ -21,6 +21,7 @@ export interface DayRecord {
   earlyIncentive?: number;
   billCount?: number;
   billIncentive?: number;
+  note?: string;
 }
 
 export interface MonthSalaryData {
@@ -32,12 +33,14 @@ export interface MonthSalaryData {
   advance?: number;              // Manual entry e.g. 2000
   otherDeduction?: number;       // Manual entry e.g. 0
   bankTransferAmount?: number;  // Optional month-level override
+  targetSalary?: number;        // Optional monthly net salary goal e.g. 35000
 }
 
 export interface MonthData {
   date: string;
   sections: [TimeEntry, TimeEntry, TimeEntry, TimeEntry];
   dailyEntries?: Record<number, DayRecord>; // 1 to 31
+  dailyNotes?: Record<number, string>;      // Per-day shift notes (1 to 31)
   lastSavedAt?: string;
   billCount?: number;
   salaryData?: MonthSalaryData;
@@ -133,8 +136,70 @@ export interface MonthSalaryCalculation {
   cashInHandAmount: number;
 }
 
+export interface WeeklyHoursSummary {
+  weekNumber: number;
+  startDay: number;
+  endDay: number;
+  dateRangeLabel: string;
+  scheduledWorkingDays: number;
+  scheduledMinutes: number;
+  workedDays: number;
+  halfDaysCount: number;
+  workedMinutes: number;
+  workedFormatted: string;
+  otMinutes: number;
+  shortageMinutes: number;
+  netOtMinutes: number;
+  netOtFormatted: string;
+  offDayWorkedMinutes: number;
+  offDayWorkedFormatted: string;
+  offDayWorkedCount: number;
+  isCurrentWeek: boolean;
+}
+
 export interface AppStorage {
   selectedMonth: string;
   months: AllMonthsData;
   salarySettings?: SalarySettings;
 }
+
+export type AdvanceLoanType = 'advance' | 'loan';
+
+export interface LoanRepayment {
+  id: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  monthName: string; // e.g. 'NOVEMBER'
+  note?: string;
+  deductedFromSalary?: boolean;
+}
+
+export interface AdvanceLoanItem {
+  id: string;
+  type: AdvanceLoanType;
+  title: string;
+  principalAmount: number;
+  monthlyEmi?: number;
+  takenDate: string; // YYYY-MM-DD
+  monthName: string; // e.g. 'NOVEMBER'
+  note?: string;
+  repayments: LoanRepayment[];
+  createdAt: string;
+}
+
+export type ExpenseCategory = 'petrol' | 'travel' | 'food' | 'site' | 'other';
+
+export interface ExpenseClaimItem {
+  id: string;
+  date: string;        // YYYY-MM-DD
+  monthName: string;   // e.g. 'NOVEMBER'
+  category: ExpenseCategory;
+  amount: number;
+  title: string;
+  note?: string;
+  isClaimed: boolean;
+  claimedAt?: string;
+  createdAt: string;
+}
+
+

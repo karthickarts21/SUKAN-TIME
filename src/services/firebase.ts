@@ -21,7 +21,7 @@ import {
   Unsubscribe,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { AllMonthsData, MonthData, SalarySettings } from '../types';
+import { AdvanceLoanItem, AllMonthsData, ExpenseClaimItem, MonthData, SalarySettings } from '../types';
 import { MONTHS } from '../utils/storage';
 
 /**
@@ -210,6 +210,7 @@ export async function saveUserMonthData(
       date: monthData.date || '',
       sections: monthData.sections,
       dailyEntries: monthData.dailyEntries || {},
+      dailyNotes: monthData.dailyNotes || {},
       manualHolidays: Array.isArray(monthData.manualHolidays) ? monthData.manualHolidays : [],
       manualLeaves: Array.isArray(monthData.manualLeaves) ? monthData.manualLeaves : [],
       manualHalfDays: Array.isArray(monthData.manualHalfDays) ? monthData.manualHalfDays : [],
@@ -320,6 +321,7 @@ export async function getUserAllMonthsData(
             date: d.date,
             sections: d.sections,
             dailyEntries: d.dailyEntries || {},
+            dailyNotes: d.dailyNotes || {},
             manualHolidays: Array.isArray(d.manualHolidays) ? d.manualHolidays : [],
             manualLeaves: Array.isArray(d.manualLeaves) ? d.manualLeaves : [],
             manualHalfDays: Array.isArray(d.manualHalfDays) ? d.manualHalfDays : [],
@@ -438,6 +440,7 @@ export function subscribeToMonthData(
           date: d.date,
           sections: d.sections,
           dailyEntries: d.dailyEntries || {},
+          dailyNotes: d.dailyNotes || {},
           manualHolidays: Array.isArray(d.manualHolidays) ? d.manualHolidays : [],
           manualLeaves: Array.isArray(d.manualLeaves) ? d.manualLeaves : [],
           manualHalfDays: Array.isArray(d.manualHalfDays) ? d.manualHalfDays : [],
@@ -476,3 +479,145 @@ export function subscribeToAllMonths(
     unsubscribers.forEach((unsub) => unsub());
   };
 }
+
+/**
+ * Save user's Advance & Loan tracker items to Firestore under /users/{userId}/settings/advances_loans
+ */
+export async function saveUserAdvanceLoans(
+  userId: string,
+  items: AdvanceLoanItem[]
+): Promise<void> {
+  try {
+    const docRef = doc(db, 'users', userId, 'settings', 'advances_loans');
+    const payload = cleanForFirestore({
+      userId,
+      items: Array.isArray(items) ? items : [],
+      updatedAt: new Date().toISOString(),
+    });
+    await setDoc(docRef, payload);
+  } catch (err) {
+    console.error('Error saving advances & loans to Firestore:', err);
+    throw err;
+  }
+}
+
+/**
+ * Load user's Advance & Loan tracker items from Firestore
+ */
+export async function getUserAdvanceLoans(
+  userId: string
+): Promise<AdvanceLoanItem[] | null> {
+  try {
+    const docRef = doc(db, 'users', userId, 'settings', 'advances_loans');
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const data = snap.data();
+      if (Array.isArray(data.items)) {
+        return data.items as AdvanceLoanItem[];
+      }
+      return [];
+    }
+    return null;
+  } catch (err) {
+    console.error('Error loading advances & loans from Firestore:', err);
+    return null;
+  }
+}
+
+/**
+ * Subscribe in real-time to the user's Advance & Loan tracker items
+ */
+export function subscribeToAdvanceLoans(
+  userId: string,
+  onUpdate: (items: AdvanceLoanItem[]) => void,
+  onError?: (err: any) => void
+): Unsubscribe {
+  const docRef = doc(db, 'users', userId, 'settings', 'advances_loans');
+  return onSnapshot(
+    docRef,
+    (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.items)) {
+          onUpdate(data.items as AdvanceLoanItem[]);
+        }
+      }
+    },
+    (err) => {
+      console.error('Real-time advances & loans subscription error:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+/**
+ * Save user's Expense & Petrol Claim items to Firestore under /users/{userId}/settings/expenses_claims
+ */
+export async function saveUserExpenseClaims(
+  userId: string,
+  items: ExpenseClaimItem[]
+): Promise<void> {
+  try {
+    const docRef = doc(db, 'users', userId, 'settings', 'expenses_claims');
+    const payload = cleanForFirestore({
+      userId,
+      items: Array.isArray(items) ? items : [],
+      updatedAt: new Date().toISOString(),
+    });
+    await setDoc(docRef, payload);
+  } catch (err) {
+    console.error('Error saving expense claims to Firestore:', err);
+    throw err;
+  }
+}
+
+/**
+ * Load user's Expense & Petrol Claim items from Firestore
+ */
+export async function getUserExpenseClaims(
+  userId: string
+): Promise<ExpenseClaimItem[] | null> {
+  try {
+    const docRef = doc(db, 'users', userId, 'settings', 'expenses_claims');
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const data = snap.data();
+      if (Array.isArray(data.items)) {
+        return data.items as ExpenseClaimItem[];
+      }
+      return [];
+    }
+    return null;
+  } catch (err) {
+    console.error('Error loading expense claims from Firestore:', err);
+    return null;
+  }
+}
+
+/**
+ * Subscribe in real-time to the user's Expense & Petrol Claim items
+ */
+export function subscribeToExpenseClaims(
+  userId: string,
+  onUpdate: (items: ExpenseClaimItem[]) => void,
+  onError?: (err: any) => void
+): Unsubscribe {
+  const docRef = doc(db, 'users', userId, 'settings', 'expenses_claims');
+  return onSnapshot(
+    docRef,
+    (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.items)) {
+          onUpdate(data.items as ExpenseClaimItem[]);
+        }
+      }
+    },
+    (err) => {
+      console.error('Real-time expense claims subscription error:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
 import {
   auth,
@@ -11,20 +11,33 @@ import {
   deleteUserDayRecord,
   subscribeToSalarySettings,
   subscribeToAllMonths,
+  getUserAdvanceLoans,
+  saveUserAdvanceLoans,
+  subscribeToAdvanceLoans,
+  getUserExpenseClaims,
+  saveUserExpenseClaims,
+  subscribeToExpenseClaims,
 } from './services/firebase';
+import { AdvanceLoanTracker } from './components/AdvanceLoanTracker';
 import { AuthModal } from './components/AuthModal';
 import { ConfirmationModal } from './components/ConfirmationModal';
 import { DateSelector } from './components/DateSelector';
 import { DayRecordsTable } from './components/DayRecordsTable';
+import { ExpenseNotesTracker } from './components/ExpenseNotesTracker';
 import { Header } from './components/Header';
+import { HomeDashboard } from './components/HomeDashboard';
+import { MenuDrawer } from './components/MenuDrawer';
 import { MonthlySalarySection } from './components/MonthlySalarySection';
+import { ProfileView } from './components/ProfileView';
 import { SalarySettingsModal } from './components/SalarySettingsModal';
 import { SalarySlipModal } from './components/SalarySlipModal';
+import { SalaryTargetPlanner } from './components/SalaryTargetPlanner';
 import { SavedSuccessAnimation } from './components/SavedSuccessAnimation';
 import { TimeSection } from './components/TimeSection';
 import { TotalSection } from './components/TotalSection';
+import { YearlyComparisonView } from './components/YearlyComparisonView';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
-import { AllMonthsData, DayRecord, MonthData, MonthSalaryData, SalarySettings, TimeEntry } from './types';
+import { AdvanceLoanItem, AllMonthsData, DayRecord, ExpenseClaimItem, MonthData, MonthSalaryData, SalarySettings, TimeEntry } from './types';
 import {
   clearCurrentMonthData,
   createDefaultMonthData,
@@ -32,15 +45,22 @@ import {
   createInitialStorage,
   getCurrentMonthName,
   getLocalTodayDateString,
+  loadAdvanceLoans,
+  loadExpenseClaims,
   loadStorage,
   MONTHS,
+  saveAdvanceLoans,
+  saveExpenseClaims,
   saveStorage,
 } from './utils/storage';
 import {
   calculateBillIncentive,
   calculateEarlyIncentive,
   calculateTotalDuration,
+  findActiveOpenSessionIndex,
+  findNextEmptySessionIndex,
   formatSignedOtMinutes,
+  getCurrent12HourTime,
   EarlyIncentiveResult,
 } from './utils/timeCalculator';
 import {
@@ -52,12 +72,38 @@ import {
 import { exportMonthExcelReport } from './utils/excelExporter';
 import { exportMonthPdfReport } from './utils/pdfExporter';
 import { getYearFromDate, isPastOrToday, isSunday } from './utils/dateUtils';
-import { CalendarDays, Palmtree, Plus, RotateCcw, UserX, X } from 'lucide-react';
+import {
+  DailyReminderConfig,
+  formatReminderTime12h,
+  getBrowserNotificationPermission,
+  loadReminderConfig,
+  playSoftReminderChime,
+  requestBrowserNotificationPermission,
+  saveReminderConfig,
+  triggerBrowserTimeNotification,
+} from './utils/reminder';
+import { BellRing, LogIn, LogOut, Palmtree, Plus, RotateCcw, StickyNote, UserX, X } from 'lucide-react';
 
 export default function App() {
   const [appState, setAppState] = useState(() => loadStorage());
   const [lastSavedNotice, setLastSavedNotice] = useState<string>('');
   const [mobileTab, setMobileTab] = useState<MobileTab>('home');
+  const [subViewOrigin, setSubViewOrigin] = useState<'home' | 'profile'>('home');
+
+  const openSubView = (tab: MobileTab, origin: 'home' | 'profile') => {
+    setSubViewOrigin(origin);
+    setMobileTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavTabChange = (tab: MobileTab) => {
+    if (tab === 'profile') {
+      setSubViewOrigin('profile');
+    } else if (tab === 'home' || tab === 'salary' || tab === 'yearly') {
+      setSubViewOrigin('home');
+    }
+    setMobileTab(tab);
+  };
 
   // Firebase Auth & Cloud Sync State
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -66,10 +112,24 @@ export default function App() {
   const [lastSyncedNotice, setLastSyncedNotice] = useState<string>('');
   const [syncStatus, setSyncStatus] = useState<'connected' | 'syncing' | 'offline' | 'error' | 'disconnected'>('disconnected');
 
-  // Salary Settings & Modals state
+  // Salary Settings, Advances/Loans, Expenses, Menu & Daily Reminder state
   const [salarySettings, setSalarySettings] = useState<SalarySettings>(() => loadSalarySettings());
+  const [advanceLoans, setAdvanceLoans] = useState<AdvanceLoanItem[]>(() => loadAdvanceLoans());
+  const [expenses, setExpenses] = useState<ExpenseClaimItem[]>(() => loadExpenseClaims());
   const [isSalaryModalOpen, setIsSalaryModalOpen] = useState<boolean>(false);
   const [isSalarySlipOpen, setIsSalarySlipOpen] = useState<boolean>(false);
+  const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
+  const [reminderConfig, setReminderConfig] = useState<DailyReminderConfig>(() =>
+    loadReminderConfig()
+  );
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() => getBrowserNotificationPermission());
+  const [activeReminderAlert, setActiveReminderAlert] = useState<{
+    title: string;
+    message: string;
+    timeLabel: string;
+  } | null>(null);
 
   // Saved animation state in center of screen (displays for 1 second)
   const [showSavedAnimation, setShowSavedAnimation] = useState<boolean>(false);
@@ -132,10 +192,87 @@ export default function App() {
     };
   }, []);
 
+  // 2B. Daily 7:30 PM "Time update pannu" Reminder Scheduler (Browser Notification + In-App Alert)
+  const handleUpdateReminderConfig = (next: DailyReminderConfig) => {
+    setReminderConfig(next);
+    saveReminderConfig(next);
+  };
+
+  const handleRequestNotificationPermission = async () => {
+    const result = await requestBrowserNotificationPermission();
+    setNotificationPermission(result);
+    if (result === 'granted') {
+      setLastSavedNotice(
+        `Notifications enabled — Daily alert set for ${formatReminderTime12h(
+          reminderConfig.hour,
+          reminderConfig.minute
+        )}`
+      );
+      setTimeout(() => setLastSavedNotice(''), 3500);
+    }
+  };
+
+  const fireDailyReminderNotification = async (isTest = false) => {
+    const timeLabel = formatReminderTime12h(reminderConfig.hour, reminderConfig.minute);
+    const title = 'SalaryBro — Time Update Reminder';
+    const message = `Night ${timeLabel} aachu! Innaikku Attendance & Time update pannu bro.`;
+
+    if (isTest && getBrowserNotificationPermission() === 'default') {
+      const perm = await requestBrowserNotificationPermission();
+      setNotificationPermission(perm);
+    }
+
+    setActiveReminderAlert({ title, message, timeLabel });
+    playSoftReminderChime();
+    await triggerBrowserTimeNotification({
+      title,
+      body: message,
+      tag: isTest ? `salarybro-test-${Date.now()}` : undefined,
+    });
+  };
+
+  useEffect(() => {
+    if (!reminderConfig.enabled) return;
+
+    const checkAndTriggerReminder = () => {
+      const now = new Date();
+      const todayStr = getLocalTodayDateString();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const targetMinutes = reminderConfig.hour * 60 + reminderConfig.minute;
+
+      if (nowMinutes >= targetMinutes && reminderConfig.lastNotifiedDate !== todayStr) {
+        const updated: DailyReminderConfig = {
+          ...reminderConfig,
+          lastNotifiedDate: todayStr,
+        };
+        setReminderConfig(updated);
+        saveReminderConfig(updated);
+        void fireDailyReminderNotification(false);
+      }
+    };
+
+    checkAndTriggerReminder();
+    const intervalId = window.setInterval(checkAndTriggerReminder, 15000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setNotificationPermission(getBrowserNotificationPermission());
+        checkAndTriggerReminder();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [reminderConfig]);
+
   // 3. Firebase Auth State & TRUE REAL-TIME FIRESTORE SYNC
   useEffect(() => {
     let unsubSalaryListener: (() => void) | null = null;
     let unsubMonthsListener: (() => void) | null = null;
+    let unsubLoansListener: (() => void) | null = null;
+    let unsubExpensesListener: (() => void) | null = null;
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       // Clean up previous listeners if auth user changes
@@ -147,6 +284,14 @@ export default function App() {
         unsubMonthsListener();
         unsubMonthsListener = null;
       }
+      if (unsubLoansListener) {
+        unsubLoansListener();
+        unsubLoansListener = null;
+      }
+      if (unsubExpensesListener) {
+        unsubExpensesListener();
+        unsubExpensesListener = null;
+      }
 
       setCurrentUser(user);
 
@@ -156,9 +301,11 @@ export default function App() {
 
         try {
           // A. Initial check and fetch
-          const [cloudSettings, cloudMonths] = await Promise.all([
+          const [cloudSettings, cloudMonths, cloudLoans, cloudExpenses] = await Promise.all([
             getUserSalarySettings(uid),
             getUserAllMonthsData(uid),
+            getUserAdvanceLoans(uid),
+            getUserExpenseClaims(uid),
           ]);
 
           if (cloudSettings) {
@@ -167,6 +314,20 @@ export default function App() {
           } else {
             // First time seeding local settings to Firestore
             await saveUserSalarySettings(uid, salarySettings);
+          }
+
+          if (cloudLoans !== null) {
+            setAdvanceLoans(cloudLoans);
+            saveAdvanceLoans(cloudLoans);
+          } else if (advanceLoans.length > 0) {
+            await saveUserAdvanceLoans(uid, advanceLoans);
+          }
+
+          if (cloudExpenses !== null) {
+            setExpenses(cloudExpenses);
+            saveExpenseClaims(cloudExpenses);
+          } else if (expenses.length > 0) {
+            await saveUserExpenseClaims(uid, expenses);
           }
 
           if (cloudMonths && Object.keys(cloudMonths).length > 0) {
@@ -244,6 +405,8 @@ export default function App() {
               const remoteLeavesJson = JSON.stringify(remoteMonthData.manualLeaves || []);
               const localSalaryDataJson = JSON.stringify(currentLocalMonth.salaryData || {});
               const remoteSalaryDataJson = JSON.stringify(remoteMonthData.salaryData || {});
+              const localNotesJson = JSON.stringify(currentLocalMonth.dailyNotes || {});
+              const remoteNotesJson = JSON.stringify(remoteMonthData.dailyNotes || {});
               const localBillCount = currentLocalMonth.billCount;
               const remoteBillCount = remoteMonthData.billCount;
 
@@ -252,6 +415,7 @@ export default function App() {
                 localHolidaysJson === remoteHolidaysJson &&
                 localLeavesJson === remoteLeavesJson &&
                 localSalaryDataJson === remoteSalaryDataJson &&
+                localNotesJson === remoteNotesJson &&
                 localBillCount === remoteBillCount
               ) {
                 return prev;
@@ -276,6 +440,7 @@ export default function App() {
                 dailyEntries: remoteMonthData.dailyEntries || {},
                 manualHolidays: remoteMonthData.manualHolidays || [],
                 manualLeaves: remoteMonthData.manualLeaves || [],
+                dailyNotes: remoteMonthData.dailyNotes || {},
                 billCount: remoteMonthData.billCount,
                 salaryData: remoteMonthData.salaryData,
                 lastSavedAt: remoteMonthData.lastSavedAt || currentLocalMonth.lastSavedAt,
@@ -301,6 +466,39 @@ export default function App() {
             setSyncStatus('error');
           }
         );
+        // D. Real-Time Advances & Loans Listener
+        unsubLoansListener = subscribeToAdvanceLoans(
+          uid,
+          (remoteLoans) => {
+            setAdvanceLoans((prev) => {
+              if (JSON.stringify(prev) === JSON.stringify(remoteLoans)) {
+                return prev;
+              }
+              saveAdvanceLoans(remoteLoans);
+              return remoteLoans;
+            });
+          },
+          (err) => {
+            console.error('Real-time advances/loans subscription error:', err);
+          }
+        );
+
+        // E. Real-Time Expense Claims Listener
+        unsubExpensesListener = subscribeToExpenseClaims(
+          uid,
+          (remoteExpenses) => {
+            setExpenses((prev) => {
+              if (JSON.stringify(prev) === JSON.stringify(remoteExpenses)) {
+                return prev;
+              }
+              saveExpenseClaims(remoteExpenses);
+              return remoteExpenses;
+            });
+          },
+          (err) => {
+            console.error('Real-time expense claims subscription error:', err);
+          }
+        );
       } else {
         setSyncStatus('disconnected');
         // Reset app state and clear previous user's private data from screen & local storage on logout
@@ -309,12 +507,18 @@ export default function App() {
         saveStorage(emptyStorage);
         setSalarySettings(DEFAULT_SALARY_SETTINGS);
         saveSalarySettings(DEFAULT_SALARY_SETTINGS);
+        setAdvanceLoans([]);
+        saveAdvanceLoans([]);
+        setExpenses([]);
+        saveExpenseClaims([]);
       }
     });
 
     return () => {
       if (unsubSalaryListener) unsubSalaryListener();
       if (unsubMonthsListener) unsubMonthsListener();
+      if (unsubLoansListener) unsubLoansListener();
+      if (unsubExpensesListener) unsubExpensesListener();
       unsubscribeAuth();
     };
   }, []);
@@ -328,6 +532,8 @@ export default function App() {
     try {
       await saveAllUserMonthsData(activeUid, appState.months);
       await saveUserSalarySettings(activeUid, salarySettings);
+      await saveUserAdvanceLoans(activeUid, advanceLoans);
+      await saveUserExpenseClaims(activeUid, expenses);
       setSyncStatus('connected');
       setLastSyncedNotice(`Manual sync completed at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
     } catch (err) {
@@ -336,6 +542,77 @@ export default function App() {
     } finally {
       setIsSyncing(false);
     }
+  };
+
+  // Save Advance & Loan items to localStorage + Firestore
+  const handleSaveAdvanceLoans = (updatedItems: AdvanceLoanItem[]) => {
+    setAdvanceLoans(updatedItems);
+    saveAdvanceLoans(updatedItems);
+    const activeUid = auth.currentUser?.uid || currentUser?.uid;
+    if (activeUid) {
+      saveUserAdvanceLoans(activeUid, updatedItems).catch((e) =>
+        console.error('Firestore save advance loans error:', e)
+      );
+    }
+  };
+
+  // Save Expense / Petrol Claims to localStorage + Firestore
+  const handleSaveExpenses = (updatedItems: ExpenseClaimItem[]) => {
+    setExpenses(updatedItems);
+    saveExpenseClaims(updatedItems);
+    const activeUid = auth.currentUser?.uid || currentUser?.uid;
+    if (activeUid) {
+      saveUserExpenseClaims(activeUid, updatedItems).catch((e) =>
+        console.error('Firestore save expense claims error:', e)
+      );
+    }
+  };
+
+  // Save per-day shift note to localStorage + Firestore
+  const handleSaveDayNote = (dayNumber: number, noteText: string) => {
+    setAppState((prev) => {
+      const cur = prev.months[currentMonth] || createDefaultMonthData();
+      const nextNotes: Record<number, string> = { ...(cur.dailyNotes || {}) };
+      if (noteText.trim().length > 0) {
+        nextNotes[dayNumber] = noteText;
+      } else {
+        delete nextNotes[dayNumber];
+      }
+
+      const updatedDailyEntries = { ...(cur.dailyEntries || {}) };
+      if (updatedDailyEntries[dayNumber]) {
+        const recordCopy = { ...updatedDailyEntries[dayNumber] };
+        if (noteText.trim().length > 0) {
+          recordCopy.note = noteText;
+        } else {
+          delete recordCopy.note;
+        }
+        updatedDailyEntries[dayNumber] = recordCopy;
+      }
+
+      const updatedMonth: MonthData = {
+        ...cur,
+        dailyNotes: nextNotes,
+        dailyEntries: updatedDailyEntries,
+      };
+
+      const nextState = {
+        ...prev,
+        months: {
+          ...prev.months,
+          [currentMonth]: updatedMonth,
+        },
+      };
+
+      saveStorage(nextState);
+      const activeUid = auth.currentUser?.uid || currentUser?.uid;
+      if (activeUid) {
+        saveUserMonthData(activeUid, currentMonth, updatedMonth).catch((e) =>
+          console.error('Firestore save day note error:', e)
+        );
+      }
+      return nextState;
+    });
   };
 
   // Check if Section 4 has data to decide initial visibility
@@ -363,47 +640,163 @@ export default function App() {
 
   const hasSavedDataForCurrentDay = !!monthData.dailyEntries?.[currentDayNumber];
 
-  // Dynamically synchronize the height of the right "Monthly Daily Logs" container with the left "Daily Work Sessions" container on desktop
-  const leftColRef = useRef<HTMLDivElement>(null);
-  const [leftColHeight, setLeftColHeight] = useState<number | undefined>(undefined);
+  // Jump from Home Dashboard straight to today's date in Attendance view
+  const handleGoToTodayAttendance = () => {
+    const todayMonth = getCurrentMonthName();
+    const todayYear = new Date().getFullYear();
+    const todayDayNum = new Date().getDate();
+    if (currentMonth !== todayMonth || currentYear !== todayYear) {
+      handleSelectMonth(todayMonth, todayYear);
+    } else {
+      handleSelectDayNumber(todayDayNum);
+    }
+    setMobileTab('attendance');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  useLayoutEffect(() => {
-    const measure = () => {
-      if (leftColRef.current && window.innerWidth >= 1280) {
-        const height = leftColRef.current.offsetHeight;
-        if (height > 0) {
-          setLeftColHeight(height);
-        }
+  // 1-Tap Punch In / Punch Out for real Today (auto-stamps current 12h time into Session 1–4 & persists)
+  const handlePunchInOut = () => {
+    const now = new Date();
+    const todayMonth = getCurrentMonthName();
+    const todayYear = now.getFullYear();
+    const todayDay = now.getDate();
+    const todayDateStr = getLocalTodayDateString();
+    const now12 = getCurrent12HourTime(now);
+    const savedAtLabel = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const dutyMinsVal = parseDutyHoursToMinutes(salarySettings?.dailyDutyHours || '08:30');
+    const halfDutyThreshold = Math.floor(dutyMinsVal / 2);
+
+    let feedbackMsg = '';
+    let shouldRevealS4 = false;
+
+    setAppState((prev) => {
+      const existingMonth = prev.months[todayMonth] || createDefaultMonthData();
+      const existingRecord =
+        existingMonth.dailyEntries?.[todayDay] ||
+        existingMonth.dailyEntries?.[String(todayDay) as unknown as number];
+
+      const sourceSections: [TimeEntry, TimeEntry, TimeEntry, TimeEntry] =
+        existingMonth.date === todayDateStr && Array.isArray(existingMonth.sections)
+          ? JSON.parse(JSON.stringify(existingMonth.sections))
+          : existingRecord?.sections
+          ? JSON.parse(JSON.stringify(existingRecord.sections))
+          : [
+              createEmptyTimeEntry(0),
+              createEmptyTimeEntry(1),
+              createEmptyTimeEntry(2),
+              createEmptyTimeEntry(3),
+            ];
+
+      const openIdx = findActiveOpenSessionIndex(sourceSections);
+      const newSections = [...sourceSections] as [TimeEntry, TimeEntry, TimeEntry, TimeEntry];
+
+      if (openIdx !== -1) {
+        // PUNCH OUT on active open session
+        newSections[openIdx] = {
+          ...newSections[openIdx],
+          endTime: now12.time,
+          endPeriod: now12.period,
+        };
+        feedbackMsg = `Punched Out (Session ${openIdx + 1}) at ${now12.time} ${now12.period}`;
       } else {
-        setLeftColHeight(undefined);
-      }
-    };
-
-    measure();
-
-    if (!leftColRef.current) return;
-
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (window.innerWidth >= 1280) {
-          const h = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height);
-          if (h > 0) {
-            setLeftColHeight(h);
-          }
-        } else {
-          setLeftColHeight(undefined);
+        // PUNCH IN on first empty session slot
+        const emptyIdx = findNextEmptySessionIndex(sourceSections);
+        if (emptyIdx === -1) {
+          feedbackMsg = 'All 4 sessions are already logged for today';
+          return prev;
         }
+        newSections[emptyIdx] = {
+          ...newSections[emptyIdx],
+          startTime: now12.time,
+          startPeriod: now12.period,
+          endTime: '',
+          endPeriod: now12.period,
+        };
+        if (emptyIdx === 3) {
+          shouldRevealS4 = true;
+        }
+        feedbackMsg = `Punched In (Session ${emptyIdx + 1}) at ${now12.time} ${now12.period}`;
       }
+
+      const calcResult = calculateTotalDuration(newSections);
+      const incentiveResult = calculateEarlyIncentive(newSections, dutyMinsVal);
+      const isSun = isSunday(todayDay, todayMonth, todayYear);
+      const isManHol = (existingMonth.manualHolidays || []).includes(todayDay);
+      const isManHalf = (existingMonth.manualHalfDays || []).includes(todayDay);
+      const isOffDay = isSun || isManHol;
+      const isHalfDay =
+        !isOffDay &&
+        (isManHalf || (calcResult.totalMinutes > 0 && calcResult.totalMinutes <= halfDutyThreshold));
+      const effectiveEarlyInc = isOffDay ? 0 : isHalfDay ? -150 : incentiveResult.amount;
+
+      let otDurationStr = '00 H 00 M';
+      if (!isOffDay && calcResult.totalMinutes > 0) {
+        otDurationStr = isHalfDay
+          ? formatSignedOtMinutes(calcResult.totalMinutes - halfDutyThreshold)
+          : formatSignedOtMinutes(calcResult.totalMinutes - dutyMinsVal);
+      }
+
+      const preservedTodayNote =
+        existingMonth.dailyNotes?.[todayDay] || existingRecord?.note || '';
+
+      const newDayRecord: DayRecord = {
+        date: `${todayMonth} Date ${todayDay}`,
+        dayNumber: todayDay,
+        sections: JSON.parse(JSON.stringify(newSections)),
+        durations: calcResult.durations,
+        totalDuration: calcResult.totalFormatted,
+        otDuration: isOffDay ? '00 H 00 M' : otDurationStr,
+        savedAt: savedAtLabel,
+        earlyIncentive: effectiveEarlyInc,
+        isHoliday: isOffDay,
+        isLeave: false,
+        isHalfDay,
+        ...(preservedTodayNote.trim() ? { note: preservedTodayNote } : {}),
+      };
+
+      const updatedLeaves = (existingMonth.manualLeaves || []).filter((d) => d !== todayDay);
+      const updatedDailyEntries = {
+        ...(existingMonth.dailyEntries || {}),
+        [todayDay]: newDayRecord,
+      };
+
+      const isTodaySelectedInMonth = existingMonth.date === todayDateStr;
+      const updatedMonth: MonthData = {
+        ...existingMonth,
+        sections: isTodaySelectedInMonth ? newSections : existingMonth.sections,
+        dailyEntries: updatedDailyEntries,
+        manualLeaves: updatedLeaves,
+        lastSavedAt: savedAtLabel,
+      };
+
+      const nextState = {
+        ...prev,
+        months: {
+          ...prev.months,
+          [todayMonth]: updatedMonth,
+        },
+      };
+
+      saveStorage(nextState);
+      const activeUid = auth.currentUser?.uid || currentUser?.uid;
+      if (activeUid) {
+        saveUserMonthData(activeUid, todayMonth, updatedMonth).catch((e) =>
+          console.error('Firestore punch in/out save error:', e)
+        );
+      }
+
+      return nextState;
     });
 
-    ro.observe(leftColRef.current);
-    window.addEventListener('resize', measure);
+    if (shouldRevealS4) {
+      setShowSection4(true);
+    }
 
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [showSection4, isCurrentSunday, isCurrentManualHoliday, monthData.date, monthData.sections]);
+    if (feedbackMsg) {
+      setLastSavedNotice(feedbackMsg);
+      setTimeout(() => setLastSavedNotice(''), 3500);
+    }
+  };
 
   // Updates single section and auto-persists to localStorage
   const handleSectionChange = (sectionIndex: number, updated: TimeEntry) => {
@@ -573,23 +966,24 @@ export default function App() {
     }
   };
 
-  // Change month from Dropdown or Prev/Next
-  const handleSelectMonth = (monthName: string) => {
+  // Change month (and optional full year) from Picker or Prev/Next
+  const handleSelectMonth = (monthName: string, targetYear?: number) => {
     const currentRealMonth = getCurrentMonthName();
-    const isCurrentRealMonth = monthName === currentRealMonth;
+    const currentRealYear = new Date().getFullYear();
+    const y = targetYear ?? currentYear;
+    const isCurrentRealMonthAndYear = monthName === currentRealMonth && y === currentRealYear;
     const mIndex = MONTHS.indexOf(monthName as any);
-    const y = new Date().getFullYear();
     const mStr = (mIndex + 1).toString().padStart(2, '0');
 
     let newDate: string;
     let targetDayNum: number;
 
-    if (isCurrentRealMonth) {
-      // Current real-world month defaults to today's date
+    if (isCurrentRealMonthAndYear) {
+      // Current real-world month & year defaults to today's date
       newDate = getLocalTodayDateString();
       targetDayNum = new Date().getDate();
     } else {
-      // Non-current month MUST always start on Date 1
+      // Non-current month/year starts on Date 1
       newDate = `${y}-${mStr}-01`;
       targetDayNum = 1;
     }
@@ -619,6 +1013,7 @@ export default function App() {
             dailyEntries: existing?.dailyEntries || {},
             manualHolidays: Array.isArray(existing?.manualHolidays) ? existing.manualHolidays : [],
             manualLeaves: Array.isArray(existing?.manualLeaves) ? existing.manualLeaves : [],
+            dailyNotes: existing?.dailyNotes || {},
             billCount: existing?.billCount,
             salaryData: existing?.salaryData,
             lastSavedAt: existing?.lastSavedAt,
@@ -642,7 +1037,7 @@ export default function App() {
   // Select day number (1-31) from date strip
   const handleSelectDayNumber = (dayNum: number) => {
     const mIdx = MONTHS.indexOf(currentMonth as any);
-    const y = new Date().getFullYear();
+    const y = currentYear;
     const mStr = (mIdx + 1).toString().padStart(2, '0');
     const dStr = dayNum.toString().padStart(2, '0');
     const newDateStr = `${y}-${mStr}-${dStr}`;
@@ -949,6 +1344,11 @@ export default function App() {
     const isPastOrCurr = isPastOrToday(currentDayNumber, currentMonth, currentYear);
     const actualIsLeave = !hasAnyTime && !isOffDay && isPastOrCurr;
 
+    const existingDayNote =
+      monthData.dailyNotes?.[currentDayNumber] ||
+      monthData.dailyEntries?.[currentDayNumber]?.note ||
+      '';
+
     const newDayRecord: DayRecord = {
       date: `${currentMonth} Date ${currentDayNumber}`,
       dayNumber: currentDayNumber,
@@ -961,12 +1361,13 @@ export default function App() {
       isHoliday: isOffDay,
       isLeave: actualIsLeave,
       isHalfDay: isHalfDay,
+      ...(existingDayNote.trim() ? { note: existingDayNote } : {}),
     };
 
     // Calculate next day number (advances to next day 1-31)
     const nextDayNumber = currentDayNumber < 31 ? currentDayNumber + 1 : 1;
     const mIdx = MONTHS.indexOf(currentMonth as any);
-    const y = new Date().getFullYear();
+    const y = currentYear;
     const mStr = (mIdx + 1).toString().padStart(2, '0');
     const nextDStr = nextDayNumber.toString().padStart(2, '0');
     const nextDateStr = `${y}-${mStr}-${nextDStr}`;
@@ -1197,7 +1598,7 @@ export default function App() {
   // Load a saved day's entries into the main editor cards
   const handleLoadDayRecordToSheet = (record: DayRecord) => {
     const mIdx = MONTHS.indexOf(currentMonth as any);
-    const y = new Date().getFullYear();
+    const y = currentYear;
     const mStr = (mIdx + 1).toString().padStart(2, '0');
     const dStr = record.dayNumber.toString().padStart(2, '0');
     const newDateStr = `${y}-${mStr}-${dStr}`;
@@ -1219,6 +1620,7 @@ export default function App() {
     if (record.sections[3]?.startTime || record.sections[3]?.endTime) {
       setShowSection4(true);
     }
+    setMobileTab('attendance');
   };
 
   // Save Salary Settings handler
@@ -1315,256 +1717,503 @@ export default function App() {
       }
     : rawEarlyInc;
 
+  const isViewingToday =
+    currentMonth === getCurrentMonthName() &&
+    currentYear === new Date().getFullYear() &&
+    currentDayNumber === new Date().getDate();
+  const activeOpenSessionIdx = findActiveOpenSessionIndex(monthData.sections);
+  const activeNextEmptyIdx = findNextEmptySessionIndex(monthData.sections);
+
   return (
-    <div className="min-h-screen bg-[#F6F7F9] p-2 sm:p-2.5 xl:p-3 pb-20 xl:pb-3 flex flex-col w-full">
+    <div className="min-h-screen bg-gradient-to-b from-slate-100 via-[#F1F5F9] to-slate-100/80 p-2.5 sm:p-3.5 pb-20 xl:pb-3.5 flex flex-col w-full">
       {/* 1. OVERALL APPLICATION CONTAINER */}
-      <div className="w-full bg-transparent sm:bg-white border-0 sm:border sm:border-neutral-200/80 rounded-none sm:rounded-2xl p-0.5 sm:p-3.5 xl:p-4 shadow-none sm:shadow-xs flex-1 flex flex-col space-y-3.5">
-        {/* 2. TOP HEADER (Branding, Date, Month with Dropdown, and Action Controls: REPORT, CLEAR) */}
+      <div className="w-full max-w-[1600px] mx-auto bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 rounded-none sm:rounded-3xl p-0 sm:p-3.5 xl:p-4 shadow-none sm:shadow-[0_1px_3px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(15,23,42,0.08)] flex flex-col gap-3">
+        {/* 2. TOP HEADER (Branding, Desktop Nav, Attendance Month Switcher & Right Menu Bar Icon) */}
         <Header
-          date={monthData.date}
-          onDateChange={handleDateChange}
           selectedMonth={currentMonth}
+          selectedYear={currentYear}
           onSelectMonth={handleSelectMonth}
           hasSavedData={hasSavedDataForCurrentDay}
-          onExportExcel={handleExportMonthExcel}
-          onExportPdf={handleExportMonthPdf}
-          onClearCurrentMonth={handleClearCurrentMonth}
-          onOpenSalarySettings={() => setIsSalaryModalOpen(true)}
-          currentUser={currentUser}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
-          isSyncing={isSyncing}
-          syncStatus={syncStatus}
+          activeTab={mobileTab}
+          subViewOrigin={subViewOrigin}
+          onChangeTab={handleNavTabChange}
+          onOpenMenu={() => setIsMenuOpen(true)}
         />
 
-        {/* 3. MAIN WORKSPACE: RESPONSIVE TO MOBILE TABS (< xl) & TWO-COLUMN DESKTOP (xl+) */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
-          {/* LEFT COLUMN: Date Selector, Compact Sessions, Total Time (Visible on Desktop OR Home Tab on Mobile) */}
+        {/* DAILY 7:30 PM TIME UPDATE REMINDER NOTIFICATION BANNER */}
+        {activeReminderAlert && (
           <div
-            ref={leftColRef}
-            className={`${
-              mobileTab === 'home' ? 'flex' : 'hidden'
-            } xl:flex xl:col-span-8 2xl:col-span-8 flex-col justify-start space-y-2 sm:space-y-2.5`}
+            role="status"
+            aria-live="polite"
+            className="bg-indigo-600 text-white rounded-2xl p-3.5 shadow-md shadow-indigo-600/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
           >
-            {/* DATE SELECTOR (DAYS 1 TO 31) */}
-            <DateSelector
-              currentDate={monthData.date}
-              selectedMonth={currentMonth}
-              dailyEntries={monthData.dailyEntries || {}}
-              manualHolidays={monthData.manualHolidays || []}
-              manualLeaves={monthData.manualLeaves || []}
-              manualHalfDays={monthData.manualHalfDays || []}
-              dailyDutyHours={salarySettings.dailyDutyHours}
-              activeSections={monthData.sections}
-              onSelectDayNumber={handleSelectDayNumber}
-              onToggleHoliday={handleToggleHoliday}
-              onToggleLeave={handleToggleLeave}
-              onToggleHalfDay={handleToggleHalfDay}
-            />
-
-            {/* SESSIONS SECTION */}
-            <div className="w-full">
-              <div className="flex items-start justify-between mb-2 px-1 gap-2">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-600 block">
-                    Daily Work Sessions
-                  </span>
-                  {/* HOLIDAY & LEAVE BADGES BELOW DAILY WORK SESSIONS TEXT */}
-                  {isCurrentSunday && (
-                    <div className="mt-1">
-                      <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border ${
-                        hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber]
-                          ? 'text-emerald-900 bg-emerald-50 border-emerald-300'
-                          : 'text-blue-900 bg-blue-50 border-blue-200'
-                      }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${
-                          hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber]
-                            ? 'bg-emerald-600'
-                            : 'bg-blue-600'
-                        }`} />
-                        Sunday — Holiday {hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber] ? '(Worked • 1 Day Bonus Added)' : '(Weekly Off)'}
-                      </span>
-                    </div>
-                  )}
-                  {isCurrentManualHoliday && !isCurrentSunday && (
-                    <div className="mt-1">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-md">
-                        <Palmtree className="w-3 h-3 text-amber-600" />
-                        Holiday (Off Day — Not Deducted)
-                      </span>
-                    </div>
-                  )}
-                  {isCurrentManualLeave && !isCurrentSunday && !isCurrentManualHoliday && (
-                    <div className="mt-1">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-800 bg-rose-50 border border-rose-300 px-2 py-0.5 rounded-md">
-                        <UserX className="w-3 h-3 text-rose-600" />
-                        Unpaid Leave (1 Day Deducted)
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {hasAnyActiveSessionTimes && (
-                    <button
-                      type="button"
-                      onClick={handleResetCurrentSessions}
-                      className="p-1.5 sm:px-2.5 sm:py-1 rounded-lg bg-neutral-100 hover:bg-rose-50 text-neutral-600 hover:text-rose-700 border border-neutral-200 hover:border-rose-300 transition-colors inline-flex items-center gap-1 cursor-pointer shadow-2xs text-xs font-semibold"
-                      title="Cancel / Reset session entries (clear loaded record)"
-                      aria-label="Cancel or reset current session entries"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Cancel / Reset</span>
-                    </button>
-                  )}
-
-                  {/* Optional Section 4 Toggle: Icon button */}
-                  {!showSection4 ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowSection4(true)}
-                      className="p-1.5 sm:px-2.5 sm:py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 border border-neutral-200 transition-colors inline-flex items-center gap-1 cursor-pointer shadow-2xs text-xs font-semibold shrink-0"
-                      title="Add Session 4 (Overtime / Night)"
-                      aria-label="Add Session 4 (Overtime / Night)"
-                    >
-                      <Plus className="w-3.5 h-3.5 text-neutral-600" />
-                      <span className="hidden sm:inline">Add Session 4</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleClearSingleSection(3);
-                        setShowSection4(false);
-                      }}
-                      className="p-1.5 sm:px-2.5 sm:py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-500 hover:text-neutral-800 border border-neutral-200 transition-colors inline-flex items-center gap-1 cursor-pointer text-xs font-medium shrink-0"
-                      title="Hide Session 4"
-                      aria-label="Hide Session 4"
-                    >
-                      <X className="w-3.5 h-3.5 text-neutral-500" />
-                      <span className="hidden sm:inline">Hide S4</span>
-                    </button>
-                  )}
-                </div>
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                <BellRing className="w-4.5 h-4.5 text-amber-200" />
               </div>
-
-              {/* 3 EQUAL COMPACT CARDS IN A ROW (or 4 if expanded) */}
-              <div
-                className={`grid grid-cols-1 sm:grid-cols-2 ${
-                  showSection4 ? 'lg:grid-cols-2 2xl:grid-cols-4' : 'lg:grid-cols-3'
-                } gap-2.5 w-full`}
-              >
-                {/* CARD 01: Morning / Session 1 */}
-                <TimeSection
-                  sectionIndex={0}
-                  entry={monthData.sections[0]}
-                  onChange={(updated) => handleSectionChange(0, updated)}
-                  onClearSection={() => handleClearSingleSection(0)}
-                  title="Morning"
-                  subtitle="Session 1"
-                />
-
-                {/* CARD 02: Afternoon / Session 2 */}
-                <TimeSection
-                  sectionIndex={1}
-                  entry={monthData.sections[1]}
-                  onChange={(updated) => handleSectionChange(1, updated)}
-                  onClearSection={() => handleClearSingleSection(1)}
-                  title="Afternoon"
-                  subtitle="Session 2"
-                />
-
-                {/* CARD 03: Evening / Session 3 */}
-                <TimeSection
-                  sectionIndex={2}
-                  entry={monthData.sections[2]}
-                  onChange={(updated) => handleSectionChange(2, updated)}
-                  onClearSection={() => handleClearSingleSection(2)}
-                  title="Evening"
-                  subtitle="Session 3"
-                />
-
-                {/* OPTIONAL CARD 04: Overtime / Night */}
-                {showSection4 && (
-                  <TimeSection
-                    sectionIndex={3}
-                    entry={monthData.sections[3]}
-                    onChange={(updated) => handleSectionChange(3, updated)}
-                    onClearSection={() => handleClearSingleSection(3)}
-                    title="Overtime"
-                    subtitle="Night Session"
-                  />
-                )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-display text-xs sm:text-sm font-bold text-white leading-snug break-words">
+                    {activeReminderAlert.title}
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-indigo-100">
+                    {activeReminderAlert.timeLabel}
+                  </span>
+                </div>
+                <p className="text-xs text-indigo-50 mt-0.5 leading-snug break-words">
+                  {activeReminderAlert.message}
+                </p>
               </div>
             </div>
 
-            {/* TOTAL WORKING TIME SECTION WITH EARLY INCENTIVE */}
-            <TotalSection
-              totalFormatted={totalCalculation.totalFormatted}
-              otFormatted={totalCalculation.otFormatted}
-              earlyIncentive={earlyIncentiveCalculation}
-              onSave={handleExplicitSave}
-            />
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveReminderAlert(null);
+                  handleGoToTodayAttendance();
+                }}
+                className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Update Time Now
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveReminderAlert(null)}
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                aria-label="Dismiss Reminder"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
+        )}
 
-          {/* RIGHT COLUMN: Monthly Daily Logs (Visible on Desktop OR Month Log Tab on Mobile) */}
-          <div
-            className={`${
-              mobileTab === 'monthLog' ? 'flex' : 'hidden'
-            } xl:flex xl:col-span-4 2xl:col-span-4 flex-col min-h-[420px] xl:min-h-0`}
-            style={{
-              height: leftColHeight ? `${leftColHeight}px` : undefined,
-            }}
-          >
-            <DayRecordsTable
-              selectedMonth={currentMonth}
-              dailyEntries={monthData.dailyEntries || {}}
-              manualHolidays={monthData.manualHolidays || []}
-              manualLeaves={monthData.manualLeaves || []}
-              manualHalfDays={monthData.manualHalfDays || []}
-              onToggleHoliday={handleToggleHoliday}
-              onToggleLeave={handleToggleLeave}
-              currentSections={monthData.sections}
-              currentDate={monthData.date}
-              dailyDutyHours={salarySettings.dailyDutyHours}
-              onSaveDayRecord={handleSaveDayRecord}
-              onDeleteDayRecord={handleDeleteDayRecord}
-              onLoadDayRecordToSheet={handleLoadDayRecordToSheet}
-            />
+        {/* TRANSIENT ACTION FEEDBACK TOAST */}
+        {lastSavedNotice && (
+          <div className="bg-slate-900 text-white rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center justify-between gap-2">
+            <span className="break-words leading-snug">{lastSavedNotice}</span>
+            <button
+              type="button"
+              onClick={() => setLastSavedNotice('')}
+              className="text-slate-400 hover:text-white cursor-pointer shrink-0"
+              aria-label="Dismiss message"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
-        </div>
+        )}
 
-        {/* 4. MONTHLY SALARY SUMMARY & MANAGEMENT SECTION (Visible on Desktop OR Salary Tab on Mobile) */}
-        <div className={`${mobileTab === 'salary' ? 'block' : 'hidden'} xl:block mt-0 xl:mt-4`}>
+        {/* 3A. HOME DASHBOARD VIEW */}
+        {mobileTab === 'home' && (
+          <HomeDashboard
+            selectedMonth={currentMonth}
+            monthData={monthData}
+            todayMonthData={appState.months[getCurrentMonthName()]}
+            allMonths={appState.months}
+            advanceLoans={advanceLoans}
+            expenses={expenses}
+            settings={salarySettings}
+            onPunchInOut={handlePunchInOut}
+            onGoToTodayAttendance={handleGoToTodayAttendance}
+            onGoToSalary={() => openSubView('salary', 'home')}
+            onGoToMonthLog={() => setMobileTab('monthLog')}
+            onGoToLoans={() => openSubView('loans', 'home')}
+            onGoToYearly={() => openSubView('yearly', 'home')}
+            onGoToPlanner={() => openSubView('planner', 'home')}
+            onGoToExpenses={() => openSubView('expenses', 'home')}
+          />
+        )}
+
+        {/* 3B. ATTENDANCE & MONTH LOG WORKSPACE */}
+        {(mobileTab === 'attendance' || mobileTab === 'monthLog') && (
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 xl:items-stretch">
+            {/* LEFT COLUMN: Date Selector, Daily Work Sessions, Total Time */}
+            <div
+              className={`${
+                mobileTab === 'attendance' ? 'flex' : 'hidden'
+              } xl:flex xl:col-span-8 flex-col gap-3`}
+            >
+              {/* DATE SELECTOR (DAYS 1 TO 31) */}
+              <DateSelector
+                currentDate={monthData.date}
+                selectedMonth={currentMonth}
+                dailyEntries={monthData.dailyEntries || {}}
+                manualHolidays={monthData.manualHolidays || []}
+                manualLeaves={monthData.manualLeaves || []}
+                manualHalfDays={monthData.manualHalfDays || []}
+                dailyDutyHours={salarySettings.dailyDutyHours}
+                activeSections={monthData.sections}
+                onSelectDayNumber={handleSelectDayNumber}
+                onToggleHoliday={handleToggleHoliday}
+                onToggleLeave={handleToggleLeave}
+                onToggleHalfDay={handleToggleHalfDay}
+              />
+
+              {/* SESSIONS SECTION */}
+              <div className="w-full flex flex-col gap-2.5">
+                <div className="flex items-start justify-between px-0.5 gap-2">
+                  <div>
+                    <span className="text-xs font-bold tracking-wide text-slate-600 block">
+                      Daily Work Sessions
+                    </span>
+                    {/* HOLIDAY & LEAVE STATUS BELOW DAILY WORK SESSIONS TEXT */}
+                    {isCurrentSunday && (
+                      <div className="mt-1">
+                        <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${
+                          hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber]
+                            ? 'text-emerald-800 bg-emerald-50/90 border-emerald-200/90'
+                            : 'text-sky-800 bg-sky-50/90 border-sky-200/90'
+                        }`}>
+                          Sunday — Holiday {hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber] ? '· Worked (1 Day Bonus)' : '· Weekly Off'}
+                        </span>
+                      </div>
+                    )}
+                    {isCurrentManualHoliday && !isCurrentSunday && (
+                      <div className="mt-1">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50/90 border border-amber-200/90 px-2 py-0.5 rounded-lg">
+                          <Palmtree className="w-3 h-3 text-amber-600" />
+                          Holiday · Off Day (Not Deducted)
+                        </span>
+                      </div>
+                    )}
+                    {isCurrentManualLeave && !isCurrentSunday && !isCurrentManualHoliday && (
+                      <div className="mt-1">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-800 bg-rose-50/90 border border-rose-200/90 px-2 py-0.5 rounded-lg">
+                          <UserX className="w-3 h-3 text-rose-600" />
+                          Unpaid Leave · 1 Day Deducted
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {/* Quick 1-Tap Punch In / Punch Out (shown only when viewing Today) */}
+                    {isViewingToday && (activeOpenSessionIdx !== -1 || activeNextEmptyIdx !== -1) && (
+                      <button
+                        type="button"
+                        onClick={handlePunchInOut}
+                        className={`px-2.5 py-1.5 rounded-xl text-white transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs text-xs font-bold whitespace-nowrap shrink-0 ${
+                          activeOpenSessionIdx !== -1
+                            ? 'bg-rose-600 hover:bg-rose-700'
+                            : 'bg-emerald-600 hover:bg-emerald-700'
+                        }`}
+                        title={activeOpenSessionIdx !== -1 ? 'Stamp current time as Punch Out' : 'Stamp current time as Punch In'}
+                      >
+                        {activeOpenSessionIdx !== -1 ? (
+                          <>
+                            <LogOut className="w-3.5 h-3.5" />
+                            <span>Punch Out</span>
+                          </>
+                        ) : (
+                          <>
+                            <LogIn className="w-3.5 h-3.5" />
+                            <span>Punch In</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+
+                    {hasAnyActiveSessionTimes && (
+                      <button
+                        type="button"
+                        onClick={handleResetCurrentSessions}
+                        className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs text-xs font-semibold whitespace-nowrap shrink-0"
+                        title="Cancel / Reset session entries (clear loaded record)"
+                        aria-label="Cancel or reset current session entries"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Reset</span>
+                      </button>
+                    )}
+
+                    {/* Optional Section 4 Toggle */}
+                    {!showSection4 ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowSection4(true)}
+                        className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs text-xs font-semibold whitespace-nowrap shrink-0"
+                        title="Add Session 4 (Overtime / Night)"
+                        aria-label="Add Session 4 (Overtime / Night)"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Add Overtime</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleClearSingleSection(3);
+                          setShowSection4(false);
+                        }}
+                        className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 border border-slate-200 transition-all inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold whitespace-nowrap shrink-0"
+                        title="Hide Session 4"
+                        aria-label="Hide Session 4"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Hide S4</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3 EQUAL COMPACT CARDS IN A ROW (or 4 if expanded) */}
+                <div
+                  className={`grid grid-cols-1 sm:grid-cols-2 ${
+                    showSection4 ? 'lg:grid-cols-2 2xl:grid-cols-4' : 'lg:grid-cols-3'
+                  } gap-3 items-stretch w-full`}
+                >
+                  {/* CARD 01: Morning / Session 1 */}
+                  <TimeSection
+                    sectionIndex={0}
+                    entry={monthData.sections[0]}
+                    onChange={(updated) => handleSectionChange(0, updated)}
+                    onClearSection={() => handleClearSingleSection(0)}
+                    title="Morning"
+                    subtitle="Session 1"
+                  />
+
+                  {/* CARD 02: Afternoon / Session 2 */}
+                  <TimeSection
+                    sectionIndex={1}
+                    entry={monthData.sections[1]}
+                    onChange={(updated) => handleSectionChange(1, updated)}
+                    onClearSection={() => handleClearSingleSection(1)}
+                    title="Afternoon"
+                    subtitle="Session 2"
+                  />
+
+                  {/* CARD 03: Evening / Session 3 */}
+                  <TimeSection
+                    sectionIndex={2}
+                    entry={monthData.sections[2]}
+                    onChange={(updated) => handleSectionChange(2, updated)}
+                    onClearSection={() => handleClearSingleSection(2)}
+                    title="Evening"
+                    subtitle="Session 3"
+                  />
+
+                  {/* OPTIONAL CARD 04: Overtime / Night */}
+                  {showSection4 && (
+                    <TimeSection
+                      sectionIndex={3}
+                      entry={monthData.sections[3]}
+                      onChange={(updated) => handleSectionChange(3, updated)}
+                      onClearSection={() => handleClearSingleSection(3)}
+                      title="Overtime"
+                      subtitle="Night Session"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* COMPACT DAILY SHIFT NOTE BAR */}
+              <div className="w-full bg-white border border-slate-200/85 rounded-2xl px-3.5 py-2.5 shadow-2xs flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200/70 text-indigo-600 flex items-center justify-center shrink-0">
+                    <StickyNote className="w-3.5 h-3.5" />
+                  </div>
+                  <label
+                    htmlFor="attendance-daily-note"
+                    className="text-xs font-bold text-slate-700 whitespace-nowrap"
+                  >
+                    Day {currentDayNumber} Note
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                  <input
+                    id="attendance-daily-note"
+                    type="text"
+                    value={
+                      monthData.dailyNotes?.[currentDayNumber] ??
+                      monthData.dailyEntries?.[currentDayNumber]?.note ??
+                      ''
+                    }
+                    onChange={(e) => handleSaveDayNote(currentDayNumber, e.target.value)}
+                    placeholder="Add shift note (e.g., Client site visit, Petrol ₹150, Late bus)..."
+                    className="w-full px-3 py-1.5 bg-slate-50/90 hover:bg-white focus:bg-white border border-slate-200/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all"
+                  />
+                  {(monthData.dailyNotes?.[currentDayNumber] ||
+                    monthData.dailyEntries?.[currentDayNumber]?.note) && (
+                    <button
+                      type="button"
+                      onClick={() => handleSaveDayNote(currentDayNumber, '')}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                      title="Clear Day Note"
+                      aria-label="Clear Day Note"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openSubView('expenses', 'profile')}
+                    className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    title="Open Notes & Petrol Expense Claims"
+                  >
+                    Claims
+                  </button>
+                </div>
+              </div>
+
+              {/* TOTAL WORKING TIME SECTION WITH EARLY INCENTIVE */}
+              <TotalSection
+                totalFormatted={totalCalculation.totalFormatted}
+                otFormatted={totalCalculation.otFormatted}
+                earlyIncentive={earlyIncentiveCalculation}
+                onSave={handleExplicitSave}
+              />
+            </div>
+
+            {/* RIGHT COLUMN: Monthly Daily Logs (Matches exact desktop left-column height via CSS Grid) */}
+            <div
+              className={`${
+                mobileTab === 'monthLog' ? 'flex' : 'hidden'
+              } xl:flex xl:col-span-4 xl:relative flex-col`}
+            >
+              <div className="w-full flex flex-col flex-1 xl:absolute xl:inset-0">
+                <DayRecordsTable
+                  selectedMonth={currentMonth}
+                  monthData={monthData}
+                  settings={salarySettings}
+                  dailyEntries={monthData.dailyEntries || {}}
+                  manualHolidays={monthData.manualHolidays || []}
+                  manualLeaves={monthData.manualLeaves || []}
+                  manualHalfDays={monthData.manualHalfDays || []}
+                  onToggleHoliday={handleToggleHoliday}
+                  onToggleLeave={handleToggleLeave}
+                  currentSections={monthData.sections}
+                  currentDate={monthData.date}
+                  dailyDutyHours={salarySettings.dailyDutyHours}
+                  onSaveDayRecord={handleSaveDayRecord}
+                  onDeleteDayRecord={handleDeleteDayRecord}
+                  onLoadDayRecordToSheet={handleLoadDayRecordToSheet}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 3C. MONTHLY SALARY BREAKDOWN (EARNINGS, LEAVE+HOLIDAY INCENTIVE, DEDUCTIONS) */}
+        {mobileTab === 'salary' && (
           <MonthlySalarySection
             selectedMonth={currentMonth}
             monthData={monthData}
             settings={salarySettings}
             onUpdateSalaryData={handleUpdateSalaryData}
-            onOpenSalarySlip={() => setIsSalarySlipOpen(true)}
             onOpenSettings={() => setIsSalaryModalOpen(true)}
+            onOpenLoans={() => setMobileTab('loans')}
+            onBack={() => setMobileTab(subViewOrigin)}
           />
-        </div>
+        )}
 
-        {/* 5. FOOTER: Powered by Karthi Designer with clickable link opening in new tab */}
-        <footer className="w-full pt-2 pb-0.5 border-t border-neutral-200/80 flex items-center justify-center text-center text-xs text-neutral-500 font-medium tracking-wide shrink-0">
-          <span>SalaryBro</span>
-          <span className="mx-2 text-neutral-400 font-bold">*</span>
+        {/* 3D. ADVANCE & LOAN TRACKER */}
+        {mobileTab === 'loans' && (
+          <AdvanceLoanTracker
+            selectedMonth={currentMonth}
+            monthData={monthData}
+            settings={salarySettings}
+            items={advanceLoans}
+            onSaveItems={handleSaveAdvanceLoans}
+            onUpdateSalaryData={handleUpdateSalaryData}
+            onBack={() => setMobileTab(subViewOrigin)}
+            onGoToSalary={() => setMobileTab('salary')}
+          />
+        )}
+
+        {/* 3E. YEARLY SUMMARY & MONTH COMPARISON */}
+        {mobileTab === 'yearly' && (
+          <YearlyComparisonView
+            selectedMonth={currentMonth}
+            selectedYear={currentYear}
+            allMonths={appState.months}
+            settings={salarySettings}
+            onSelectMonthAndOpen={(targetMonth, targetTab) => {
+              handleSelectMonth(targetMonth, currentYear);
+              setMobileTab(targetTab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onBack={() => setMobileTab(subViewOrigin)}
+          />
+        )}
+
+        {/* 3F. MONTHLY TARGET & OT PLANNER */}
+        {mobileTab === 'planner' && (
+          <SalaryTargetPlanner
+            selectedMonth={currentMonth}
+            monthData={monthData}
+            settings={salarySettings}
+            onUpdateSalaryData={handleUpdateSalaryData}
+            onOpenSettings={() => setIsSalaryModalOpen(true)}
+            onBack={() => setMobileTab(subViewOrigin)}
+          />
+        )}
+
+        {/* 3G. DAILY NOTES & EXPENSE / PETROL CLAIMS */}
+        {mobileTab === 'expenses' && (
+          <ExpenseNotesTracker
+            selectedMonth={currentMonth}
+            monthData={monthData}
+            expenses={expenses}
+            onSaveExpenses={handleSaveExpenses}
+            onSaveDayNote={handleSaveDayNote}
+            onOpenDayInAttendance={(dayNum) => {
+              handleSelectDayNumber(dayNum);
+              setMobileTab('attendance');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onBack={() => setMobileTab(subViewOrigin)}
+          />
+        )}
+
+        {/* 3H. PROFILE & CONTROLS VIEW */}
+        {mobileTab === 'profile' && (
+          <ProfileView
+            selectedMonth={currentMonth}
+            monthData={monthData}
+            settings={salarySettings}
+            advanceLoans={advanceLoans}
+            expenses={expenses}
+            currentUser={currentUser}
+            syncStatus={syncStatus}
+            isSyncing={isSyncing}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onSyncNow={handleSyncNow}
+            onOpenSettings={() => setIsSalaryModalOpen(true)}
+            onOpenSalarySlip={() => setIsSalarySlipOpen(true)}
+            onGoToSalary={() => openSubView('salary', 'profile')}
+            onGoToLoans={() => openSubView('loans', 'profile')}
+            onGoToYearly={() => openSubView('yearly', 'profile')}
+            onGoToPlanner={() => openSubView('planner', 'profile')}
+            onGoToExpenses={() => openSubView('expenses', 'profile')}
+            onExportPdf={handleExportMonthPdf}
+            onExportExcel={handleExportMonthExcel}
+            onClearCurrentMonth={handleClearCurrentMonth}
+          />
+        )}
+
+        {/* 4. FOOTER: Powered by Karthi Designer with clickable link opening in new tab */}
+        <footer className="w-full pt-2.5 pb-0.5 border-t border-slate-200/80 flex items-center justify-center text-center text-xs text-slate-500 font-medium tracking-wide shrink-0">
+          <span className="font-display font-semibold text-slate-700">SalaryBro</span>
+          <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
           <span>Powered by </span>
           <a
             href="https://karthickg.vercel.app/"
             target="_blank"
             rel="noopener noreferrer"
-            className="ml-1 font-semibold text-neutral-900 hover:text-black underline underline-offset-2 transition-colors cursor-pointer"
+            className="ml-1 font-semibold text-slate-900 hover:text-indigo-600 underline underline-offset-2 decoration-slate-300 hover:decoration-indigo-400 transition-colors cursor-pointer"
           >
             Karthi Designer
           </a>
         </footer>
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION (Home, Attendance, Monthly Log, Salary) */}
+      {/* MOBILE BOTTOM NAVIGATION (Home, Attendance, Monthly Log, Profile) */}
       <MobileBottomNav
         activeTab={mobileTab}
-        onChangeTab={(tab) => setMobileTab(tab)}
+        subViewOrigin={subViewOrigin}
+        onChangeTab={handleNavTabChange}
         loggedDaysCount={Object.keys(monthData.dailyEntries || {}).length}
       />
 
@@ -1618,6 +2267,34 @@ export default function App() {
         isSyncing={isSyncing}
         lastSyncedNotice={lastSyncedNotice}
         syncStatus={syncStatus}
+      />
+
+      {/* RIGHT-SIDE MENU DRAWER & 7:30 PM REMINDER SETTINGS */}
+      <MenuDrawer
+        isOpen={isMenuOpen}
+        onClose={() => setIsMenuOpen(false)}
+        activeTab={mobileTab}
+        selectedMonth={currentMonth}
+        currentUser={currentUser}
+        reminderConfig={reminderConfig}
+        notificationPermission={notificationPermission}
+        onUpdateReminderConfig={handleUpdateReminderConfig}
+        onRequestNotificationPermission={handleRequestNotificationPermission}
+        onTestReminder={() => {
+          void fireDailyReminderNotification(true);
+        }}
+        onNavigate={(tab, origin) => {
+          if (origin) {
+            openSubView(tab, origin);
+          } else {
+            handleNavTabChange(tab);
+          }
+        }}
+        onOpenSettings={() => setIsSalaryModalOpen(true)}
+        onOpenSalarySlip={() => setIsSalarySlipOpen(true)}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onExportPdf={handleExportMonthPdf}
+        onExportExcel={handleExportMonthExcel}
       />
     </div>
   );

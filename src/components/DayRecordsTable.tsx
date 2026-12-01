@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { DayRecord, TimeEntry } from '../types';
+import { DayRecord, MonthData, SalarySettings, TimeEntry } from '../types';
 import { calculateTotalDuration, formatSignedOtMinutes, formatTotalMinutes, isLateArrivalAfter940 } from '../utils/timeCalculator';
 import { getDaysInMonth, getYearFromDate, isPastOrToday, isSunday } from '../utils/dateUtils';
 import { createEmptyTimeEntry, MONTHS } from '../utils/storage';
-import { parseDutyHoursToMinutes } from '../utils/salaryCalculator';
+import { calculateWeeklyWorkingHours, parseDutyHoursToMinutes } from '../utils/salaryCalculator';
 import {
+  Clock,
   FileSpreadsheet,
   FileText,
   List,
@@ -14,6 +15,8 @@ import {
 
 interface DayRecordsTableProps {
   selectedMonth: string;
+  monthData: MonthData;
+  settings: SalarySettings;
   dailyEntries: Record<number, DayRecord>;
   currentSections: [TimeEntry, TimeEntry, TimeEntry, TimeEntry];
   currentDate: string;
@@ -30,6 +33,8 @@ interface DayRecordsTableProps {
 
 export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
   selectedMonth,
+  monthData,
+  settings,
   dailyEntries,
   currentDate,
   manualHolidays = [],
@@ -39,6 +44,11 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
   onDeleteDayRecord,
   onLoadDayRecordToSheet,
 }) => {
+  const weeklySummaries = calculateWeeklyWorkingHours(selectedMonth, monthData, settings);
+  const activeWeeks = weeklySummaries.filter((w) => w.workedMinutes > 0);
+  const totalWeeklyMinutes = weeklySummaries.reduce((acc, w) => acc + w.workedMinutes, 0);
+  const avgWeeklyMinutes =
+    activeWeeks.length > 0 ? Math.round(totalWeeklyMinutes / activeWeeks.length) : 0;
   const currentYear = getYearFromDate(currentDate);
   const daysInMonth = getDaysInMonth(selectedMonth, currentYear);
   const mIdx = MONTHS.indexOf(selectedMonth as any);
@@ -148,33 +158,33 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
   );
 
   return (
-    <aside className="w-full bg-transparent sm:bg-white border-0 sm:border sm:border-neutral-200/90 rounded-none sm:rounded-2xl p-0 sm:p-4 shadow-none sm:shadow-xs flex flex-col h-full min-h-0 overflow-hidden">
+    <aside className="w-full bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 rounded-none sm:rounded-2xl p-0 sm:p-3.5 shadow-none sm:shadow-2xs flex flex-col h-full min-h-0 overflow-hidden">
       {/* HEADER */}
-      <div className="pb-2.5 border-b border-neutral-100 flex flex-col gap-2 shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-neutral-900 text-white flex items-center justify-center shrink-0">
+      <div className="pb-2.5 border-b border-slate-100 flex flex-col gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200/70 flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-neutral-900 leading-none">
+            <div className="min-w-0">
+              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 leading-none tracking-tight">
                 Monthly Daily Logs
               </h2>
-              <span className="text-[11px] text-neutral-500 font-medium">
+              <span className="text-[11px] text-slate-500 font-medium block mt-1 break-words leading-snug">
                 {selectedMonth} · {actualWorkedDays} days worked ({loggedCount}/{daysInMonth} logged)
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
-            <div className="flex items-center bg-neutral-100 p-0.5 rounded-lg border border-neutral-200">
+          <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200/80">
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
-                className={`px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors flex items-center gap-1 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                   viewMode === 'table'
-                    ? 'bg-neutral-900 text-white shadow-2xs'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/70'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`}
                 title="Spreadsheet Table View"
               >
@@ -184,10 +194,10 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('cards')}
-                className={`px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors flex items-center gap-1 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                   viewMode === 'cards'
-                    ? 'bg-neutral-900 text-white shadow-2xs'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/70'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`}
                 title="Compact Cards View"
               >
@@ -202,9 +212,9 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
       {/* CONTENT SCROLL AREA */}
       <div className="flex-1 overflow-y-auto min-h-0 my-2 pr-0.5 space-y-2">
         {displayedDaysList.length === 0 ? (
-          <div className="text-center py-8 bg-neutral-50 border border-dashed border-neutral-200 rounded-xl my-2">
-            <p className="text-xs font-semibold text-neutral-500">No records saved yet for {selectedMonth}</p>
-            <p className="text-[11px] text-neutral-400 mt-0.5">
+          <div className="text-center py-8 bg-slate-50/80 border border-dashed border-slate-200 rounded-2xl my-2">
+            <p className="text-xs font-semibold text-slate-600">No records saved yet for {selectedMonth}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">
               Select a day and click "Save Day" to build monthly logs.
             </p>
           </div>
@@ -221,6 +231,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
               const isManualLev = !isSun && !isManualHol && isPastOrCurr && (manualLeaves.includes(entry.dayNumber) || !!entry.isLeave || !hasTime);
               const isManualHalf = manualHalfDays.includes(entry.dayNumber) || !!entry.isHalfDay;
               const isSaved = !!(dailyEntries[entry.dayNumber] || dailyEntries[String(entry.dayNumber)]);
+              const isSundayWorked = isSun && isSaved && hasTime;
               const entryCalc = isSaved ? calculateTotalDuration(entry.sections) : null;
               const totalMins = entryCalc ? entryCalc.totalMinutes : 0;
 
@@ -245,52 +256,67 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
               return (
                 <div
                   key={entry.dayNumber}
-                  className={`p-2.5 border rounded-xl transition-all ${
-                    isSun
-                      ? 'bg-rose-50/30 hover:bg-rose-50/50 border-rose-200/70'
+                  className={`p-3 border rounded-2xl transition-all ${
+                    isSundayWorked
+                      ? 'bg-emerald-50/50 hover:bg-emerald-50/80 border-emerald-200/80'
+                      : isSun
+                      ? 'bg-sky-50/50 hover:bg-sky-50/80 border-sky-200/80'
                       : isManualHol
-                      ? 'bg-amber-50/30 hover:bg-amber-50/50 border-amber-200/70'
+                      ? 'bg-amber-50/40 hover:bg-amber-50/70 border-amber-200/80'
                       : isManualLev
-                      ? 'bg-rose-50/40 hover:bg-rose-50/60 border-rose-300'
+                      ? 'bg-rose-50/45 hover:bg-rose-50/70 border-rose-200/90'
                       : isHalfDay
-                      ? 'bg-orange-50/60 hover:bg-orange-100/60 border-orange-300 shadow-2xs'
-                      : 'bg-neutral-50/70 hover:bg-neutral-50 border-neutral-200/80'
+                      ? 'bg-orange-50/55 hover:bg-orange-50/85 border-orange-200/90'
+                      : 'bg-slate-50/70 hover:bg-white border-slate-200/80 hover:border-indigo-200/80'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                       <span
                         className={`font-mono text-xs font-bold ${
-                          isSun
-                            ? 'text-rose-600'
+                          isSundayWorked
+                            ? 'text-emerald-700'
+                            : isSun
+                            ? 'text-sky-700'
                             : isManualHol
-                            ? 'text-amber-600'
+                            ? 'text-amber-700'
                             : isManualLev
                             ? 'text-rose-700'
                             : isHalfDay
-                            ? 'text-orange-950 font-black'
-                            : 'text-neutral-900'
+                            ? 'text-orange-900 font-extrabold'
+                            : 'text-slate-900'
                         }`}
                       >
                         {dateDisplay}
                       </span>
+                      {isSun && (
+                        <span
+                          className={`px-1.5 py-0.2 rounded-md text-[8px] font-bold border uppercase ${
+                            isSundayWorked
+                              ? 'bg-emerald-100/80 text-emerald-800 border-emerald-200'
+                              : 'bg-sky-100/80 text-sky-800 border-sky-200'
+                          }`}
+                        >
+                          Sun
+                        </span>
+                      )}
                       {isManualLev && !isSun && (
-                        <span className="px-1 py-0.2 rounded text-[8px] font-bold bg-rose-100 text-rose-800 border border-rose-200 uppercase">
+                        <span className="px-1.5 py-0.2 rounded-md text-[8px] font-bold bg-rose-100 text-rose-800 border border-rose-200 uppercase">
                           Leave
                         </span>
                       )}
                       {isManualHol && !isSun && (
-                        <span className="px-1 py-0.2 rounded text-[8px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase">
+                        <span className="px-1.5 py-0.2 rounded-md text-[8px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase">
                           Holiday
                         </span>
                       )}
                       {isHalfDay && !isSun && (
-                        <span className="px-1 py-0.2 rounded text-[8px] font-bold bg-orange-100 text-orange-950 border border-orange-300 uppercase">
+                        <span className="px-1.5 py-0.2 rounded-md text-[8px] font-bold bg-orange-100 text-orange-900 border border-orange-200 uppercase">
                           ½ Half
                         </span>
                       )}
                       {isLate && !isSun && !isHalfDay && (
-                        <span className="px-1 py-0.2 rounded text-[8px] font-bold bg-purple-100 text-purple-900 border border-purple-300 uppercase">
+                        <span className="px-1.5 py-0.2 rounded-md text-[8px] font-bold bg-violet-100 text-violet-900 border border-violet-200 uppercase">
                           Late
                         </span>
                       )}
@@ -300,7 +326,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                       <button
                         type="button"
                         onClick={() => onLoadDayRecordToSheet(entry)}
-                        className="px-2 py-0.5 bg-white hover:bg-neutral-200 text-neutral-800 rounded text-[10px] font-semibold transition-colors border border-neutral-200 flex items-center gap-1 cursor-pointer shadow-2xs"
+                        className="px-2 py-0.5 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-lg text-[10px] font-semibold transition-colors border border-slate-200 hover:border-indigo-200 flex items-center gap-1 cursor-pointer shadow-2xs whitespace-nowrap"
                         title="Load record into salary calculator"
                       >
                         <Upload className="w-2.5 h-2.5" />
@@ -313,7 +339,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                             e.stopPropagation();
                             onDeleteDayRecord(Number(entry.dayNumber));
                           }}
-                          className="p-1.5 sm:p-1 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 active:bg-rose-100 rounded transition-colors cursor-pointer"
+                          className="p-1.5 sm:p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:bg-rose-100 rounded-lg transition-colors cursor-pointer"
                           title="Delete day record"
                           aria-label={`Delete record for day ${entry.dayNumber}`}
                         >
@@ -324,12 +350,12 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                   </div>
 
                   {/* DURATIONS SUMMARY */}
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-neutral-200/60">
+                  <div className="flex items-center justify-between text-xs pt-1.5 border-t border-slate-200/60">
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] font-medium text-neutral-500">Total:</span>
+                      <span className="text-[10px] font-medium text-slate-500">Total:</span>
                       <span
                         className={`font-mono font-bold tabular-nums text-[11px] ${
-                          isHalfDay ? 'text-orange-950 font-black' : 'text-neutral-900'
+                          isHalfDay ? 'text-orange-900 font-extrabold' : 'text-slate-900'
                         }`}
                       >
                         {isSaved ? (isSun || isManualHol ? `${entry.totalDuration} (Ref)` : entry.totalDuration) : '-'}
@@ -338,21 +364,21 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
 
                     {/* OT COLUMN DISPLAY WITH CLEAR SIGNED SHORTAGE OR OVERTIME */}
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] font-medium text-neutral-500">OT:</span>
+                      <span className="text-[10px] font-medium text-slate-500">OT:</span>
                       {isSaved ? (
                         <span
-                          className={`font-mono font-bold tabular-nums text-[11px] px-1 py-0.2 rounded ${
+                          className={`font-mono font-bold tabular-nums text-[11px] px-1.5 py-0.2 rounded-md ${
                             otMins < 0
                               ? 'text-rose-700 bg-rose-50 border border-rose-200'
                               : otMins > 0
                               ? 'text-emerald-700 bg-emerald-50 border border-emerald-200'
-                              : 'text-neutral-600'
+                              : 'text-slate-600'
                           }`}
                         >
                           {otFormatted}
                         </span>
                       ) : (
-                        <span className="text-neutral-400 font-mono text-[11px]">-</span>
+                        <span className="text-slate-400 font-mono text-[11px]">-</span>
                       )}
                     </div>
 
@@ -361,7 +387,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                       if (effectiveEarlyInc === undefined || effectiveEarlyInc === 0) return null;
                       return (
                         <div className="flex items-center gap-1">
-                          <span className="text-[10px] font-medium text-neutral-500">Inc:</span>
+                          <span className="text-[10px] font-medium text-slate-500">Inc:</span>
                           <span
                             className={`font-mono font-bold tabular-nums text-[11px] ${
                               effectiveEarlyInc > 0 ? 'text-emerald-700' : 'text-rose-700'
@@ -376,7 +402,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
 
                   {/* SESSIONS BREAKDOWN PILLS */}
                   {isSaved && (
-                    <div className="flex flex-wrap gap-1 mt-1.5">
+                    <div className="flex flex-wrap gap-1 mt-2">
                       {entry.sections.map((s, idx) => {
                         if (!s.startTime && !s.endTime) return null;
                         const sStart = `${s.startTime}${s.startPeriod}`;
@@ -384,7 +410,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                         return (
                           <span
                             key={idx}
-                            className="px-1.5 py-0.5 bg-white border border-neutral-200/90 rounded text-[9px] font-mono text-neutral-600"
+                            className="px-1.5 py-0.5 bg-white border border-slate-200/80 rounded-md text-[9px] font-mono text-slate-600"
                           >
                             S{idx + 1}: {sStart}-{sEnd} ({entry.durations[idx]})
                           </span>
@@ -398,18 +424,18 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
           </div>
         ) : (
           /* SPREADSHEET TABLE VIEW */
-          <div className="overflow-x-auto rounded-xl border border-neutral-200/80">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
-                <tr className="bg-neutral-50 text-neutral-600 font-semibold border-b border-neutral-200 uppercase tracking-wider text-[9px] sm:text-[10px]">
-                  <th className="px-2 py-1.5 font-bold text-neutral-800">Date</th>
-                  <th className="px-1.5 sm:px-2 py-1.5 text-center font-bold text-neutral-900">Total</th>
-                  <th className="px-1.5 sm:px-2 py-1.5 text-center font-bold text-emerald-800">OT</th>
-                  <th className="px-1 sm:px-1.5 py-1.5 text-center font-bold text-neutral-700">Inc</th>
-                  <th className="px-1.5 sm:px-2 py-1.5 text-center">Action</th>
+                <tr className="bg-slate-50/90 text-slate-500 font-semibold border-b border-slate-200/80 uppercase tracking-wider text-[9px] sm:text-[10px]">
+                  <th className="px-2.5 py-2 font-bold text-slate-700">Date</th>
+                  <th className="px-1.5 sm:px-2 py-2 text-center font-bold text-slate-800">Total</th>
+                  <th className="px-1.5 sm:px-2 py-2 text-center font-bold text-emerald-700">OT</th>
+                  <th className="px-1 sm:px-1.5 py-2 text-center font-bold text-slate-600">Inc</th>
+                  <th className="px-1.5 sm:px-2 py-2 text-center text-slate-500">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100">
+              <tbody className="divide-y divide-slate-100">
                 {displayedDaysList.map((entry) => {
                   const isSun = isSunday(entry.dayNumber, selectedMonth, currentYear);
                   const isManualHol = manualHolidays.includes(entry.dayNumber);
@@ -420,6 +446,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                   const isManualLev = !isSun && !isManualHol && isPastOrCurr && (manualLeaves.includes(entry.dayNumber) || !!entry.isLeave || !hasTime);
                   const isManualHalf = manualHalfDays.includes(entry.dayNumber) || !!entry.isHalfDay;
                   const isSaved = !!(dailyEntries[entry.dayNumber] || dailyEntries[String(entry.dayNumber)]);
+                  const isSundayWorked = isSun && isSaved && hasTime;
                   const entryCalc = isSaved ? calculateTotalDuration(entry.sections) : null;
                   const totalMins = entryCalc ? entryCalc.totalMinutes : 0;
 
@@ -443,30 +470,34 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                     <tr
                       key={entry.dayNumber}
                       className={`transition-colors ${
-                        isSun
-                          ? 'bg-rose-50/30 hover:bg-rose-50/55'
+                        isSundayWorked
+                          ? 'bg-emerald-50/45 hover:bg-emerald-50/75'
+                          : isSun
+                          ? 'bg-sky-50/45 hover:bg-sky-50/75'
                           : isManualHol
-                          ? 'bg-amber-50/30 hover:bg-amber-50/55'
+                          ? 'bg-amber-50/35 hover:bg-amber-50/65'
                           : isManualLev
-                          ? 'bg-rose-50/40 hover:bg-rose-50/60'
+                          ? 'bg-rose-50/40 hover:bg-rose-50/65'
                           : isHalfDay
-                          ? 'bg-orange-50/60 hover:bg-orange-100/70 border-l-4 border-l-orange-500'
-                          : 'hover:bg-neutral-50/70'
+                          ? 'bg-orange-50/65 hover:bg-orange-100/60'
+                          : 'hover:bg-slate-50/80'
                       }`}
                     >
-                      <td className="px-2 py-1.5 whitespace-nowrap text-[11px]">
+                      <td className="px-2.5 py-2 whitespace-nowrap text-[11px]">
                         <div className="flex flex-col items-start leading-tight">
                           <span
                             className={`font-mono text-[11px] font-bold ${
-                              isSun
-                                ? 'text-rose-600'
+                              isSundayWorked
+                                ? 'text-emerald-700'
+                                : isSun
+                                ? 'text-sky-700'
                                 : isManualHol
-                                ? 'text-amber-600'
+                                ? 'text-amber-700'
                                 : isManualLev
                                 ? 'text-rose-700'
                                 : isHalfDay
-                                ? 'text-orange-950 font-black'
-                                : 'text-neutral-900'
+                                ? 'text-orange-900 font-extrabold'
+                                : 'text-slate-900'
                             }`}
                           >
                             {dateDisplay}
@@ -484,12 +515,12 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                                 </span>
                               )}
                               {isHalfDay && (
-                                <span className="px-1 py-0.2 rounded text-[7px] font-bold bg-orange-100 text-orange-950 border border-orange-300 uppercase">
+                                <span className="px-1 py-0.2 rounded text-[7px] font-bold bg-orange-100 text-orange-900 border border-orange-200 uppercase">
                                   ½ Half
                                 </span>
                               )}
                               {isLate && (
-                                <span className="px-1 py-0.2 rounded text-[7px] font-bold bg-purple-100 text-purple-900 border border-purple-300 uppercase">
+                                <span className="px-1 py-0.2 rounded text-[7px] font-bold bg-violet-100 text-violet-900 border border-violet-200 uppercase">
                                   Late
                                 </span>
                               )}
@@ -497,12 +528,12 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className={`px-1.5 sm:px-2 py-1.5 text-center font-mono font-bold tabular-nums text-[11px] ${
-                        isHalfDay ? 'text-orange-950 font-black' : 'text-neutral-900'
+                      <td className={`px-1.5 sm:px-2 py-2 text-center font-mono font-bold tabular-nums text-[11px] ${
+                        isHalfDay ? 'text-orange-900 font-extrabold' : 'text-slate-900'
                       }`}>
                         {isSaved ? (isSun || isManualHol ? `${entry.totalDuration} (Ref)` : entry.totalDuration) : '-'}
                       </td>
-                      <td className="px-1.5 sm:px-2 py-1.5 text-center font-mono font-bold tabular-nums text-[11px]">
+                      <td className="px-1.5 sm:px-2 py-2 text-center font-mono font-bold tabular-nums text-[11px]">
                         {isSaved && !isSun && !isManualHol && !isManualLev ? (
                           <span
                             className={`font-bold ${
@@ -510,25 +541,25 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                                 ? 'text-rose-700'
                                 : otMins > 0
                                 ? 'text-emerald-700'
-                                : 'text-neutral-600'
+                                : 'text-slate-500'
                             }`}
                           >
                             {otFormatted}
                           </span>
                         ) : (
-                          <span className="text-neutral-400">-</span>
+                          <span className="text-slate-300">-</span>
                         )}
                       </td>
-                      <td className="px-1 sm:px-1.5 py-1.5 text-center font-mono font-bold tabular-nums text-[10px]">
+                      <td className="px-1 sm:px-1.5 py-2 text-center font-mono font-bold tabular-nums text-[10px]">
                         {isSaved && (() => {
                           const effectiveEarlyInc = isHalfDay ? -150 : entry.earlyIncentive;
                           if (effectiveEarlyInc !== undefined && effectiveEarlyInc !== 0) {
                             return (
                               <span
-                                className={`px-1 py-0.2 rounded font-bold text-[9px] ${
+                                className={`px-1 py-0.2 rounded-md font-bold text-[9px] ${
                                   effectiveEarlyInc > 0
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : 'bg-rose-100 text-rose-800'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200/80'
                                 }`}
                                 title={`Early Incentive: ${effectiveEarlyInc}`}
                               >
@@ -536,15 +567,15 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                               </span>
                             );
                           }
-                          return <span className="text-neutral-300">-</span>;
+                          return <span className="text-slate-300">-</span>;
                         })()}
                       </td>
-                      <td className="px-1.5 sm:px-2 py-1.5 text-center whitespace-nowrap">
+                      <td className="px-1.5 sm:px-2 py-2 text-center whitespace-nowrap">
                         <div className="inline-flex items-center gap-0.5 sm:gap-1">
                           <button
                             type="button"
                             onClick={() => onLoadDayRecordToSheet(entry)}
-                            className="p-1 text-neutral-700 hover:text-neutral-900 hover:bg-neutral-200 rounded cursor-pointer"
+                            className="p-1 text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
                             title="Load record into editor"
                           >
                             <Upload className="w-3 h-3" />
@@ -556,7 +587,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                                 e.stopPropagation();
                                 onDeleteDayRecord(Number(entry.dayNumber));
                               }}
-                              className="p-1.5 sm:p-1 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 active:bg-rose-100 rounded cursor-pointer transition-colors"
+                              className="p-1.5 sm:p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:bg-rose-100 rounded-lg cursor-pointer transition-colors"
                               title="Delete record"
                               aria-label={`Delete record for day ${entry.dayNumber}`}
                             >
@@ -572,34 +603,159 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
             </table>
           </div>
         )}
+
+        {/* WEEKLY WORKING HOURS SUMMARY (INSIDE MONTHLY LOG) */}
+        <div className="mt-3 pt-3 border-t border-slate-200/80 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200/70 text-indigo-600 flex items-center justify-center shrink-0">
+                <Clock className="w-3.5 h-3.5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-display text-xs font-bold uppercase tracking-wider text-slate-900 leading-none">
+                  Weekly Working Hours
+                </h3>
+                <span className="text-[10px] text-slate-500 block mt-0.5 break-words leading-snug">
+                  Sun–Sat · {activeWeeks.length}/{weeklySummaries.length} active wks
+                </span>
+              </div>
+            </div>
+
+            <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-2 py-0.5 rounded-lg tabular-nums shrink-0">
+              Avg: {formatTotalMinutes(avgWeeklyMinutes)}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 items-stretch">
+            {weeklySummaries.map((week) => {
+              const progressPct =
+                week.scheduledMinutes > 0
+                  ? Math.min(100, Math.round((week.workedMinutes / week.scheduledMinutes) * 100))
+                  : 0;
+              const hasWorked = week.workedMinutes > 0;
+
+              return (
+                <div
+                  key={week.weekNumber}
+                  className={`h-full rounded-xl border p-2.5 flex flex-col justify-between transition-all ${
+                    week.isCurrentWeek
+                      ? 'bg-indigo-50/45 border-indigo-300/90 ring-1 ring-indigo-500/15'
+                      : hasWorked
+                      ? 'bg-white sm:bg-slate-50/80 border-slate-200/85'
+                      : 'bg-slate-50/45 border-slate-200/60'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                          Wk {week.weekNumber}
+                        </span>
+                        {week.isCurrentWeek && (
+                          <span className="text-[8px] font-mono font-bold uppercase px-1 py-0.2 rounded bg-indigo-600 text-white">
+                            Now
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[9px] font-mono text-slate-500 shrink-0">
+                        {week.dateRangeLabel}
+                      </span>
+                    </div>
+
+                    <div className="mt-1.5 flex items-baseline justify-between gap-1">
+                      <span
+                        className={`font-mono font-extrabold text-xs sm:text-sm tabular-nums tracking-tight ${
+                          hasWorked ? 'text-slate-900' : 'text-slate-400'
+                        }`}
+                      >
+                        {week.workedFormatted}
+                      </span>
+                      <span className="text-[9px] font-mono font-semibold text-slate-500 tabular-nums">
+                        {week.workedDays}/{week.scheduledWorkingDays}d
+                      </span>
+                    </div>
+
+                    <div className="mt-1.5 w-full h-1.5 rounded-full overflow-hidden bg-slate-200/80">
+                      <svg
+                        viewBox="0 0 100 4"
+                        preserveAspectRatio="none"
+                        className="w-full h-full block"
+                        aria-hidden="true"
+                      >
+                        <rect
+                          x="0"
+                          y="0"
+                          width={progressPct}
+                          height="4"
+                          rx="2"
+                          className={`transition-all ${
+                            progressPct >= 100 ? 'fill-emerald-500' : 'fill-indigo-600'
+                          }`}
+                        />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="mt-2 pt-1.5 border-t border-slate-200/70 space-y-0.5 text-[9px] font-mono">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-slate-500 break-words leading-snug">
+                        Tgt: {formatTotalMinutes(week.scheduledMinutes)}
+                      </span>
+                      <span
+                        className={`font-bold tabular-nums shrink-0 ${
+                          week.netOtMinutes > 0
+                            ? 'text-emerald-700'
+                            : week.netOtMinutes < 0
+                            ? 'text-rose-700'
+                            : 'text-slate-400'
+                        }`}
+                      >
+                        {week.netOtMinutes === 0 ? '00:00' : week.netOtFormatted}
+                      </span>
+                    </div>
+
+                    {week.offDayWorkedCount > 0 && (
+                      <div className="flex items-center justify-between text-[9px] text-amber-800">
+                        <span>Sun/Hol</span>
+                        <span className="font-bold tabular-nums">
+                          {week.offDayWorkedFormatted}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* FOOTER ACCUMULATION */}
-      <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between text-xs shrink-0 flex-wrap gap-2">
+      <div className="mt-2 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs shrink-0 flex-wrap gap-2">
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] sm:text-[11px] font-semibold text-neutral-500 uppercase tracking-wide">
+          <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
             {selectedMonth} Full Time:
           </span>
-          <span className="font-mono font-extrabold text-xs sm:text-sm text-neutral-900 tabular-nums">
+          <span className="font-mono font-extrabold text-xs sm:text-sm text-slate-900 tabular-nums">
             {formatTotalMinutes(grandTotalMinutes)}
           </span>
-          <span className="text-[10px] text-neutral-500 font-mono ml-1 font-semibold">
+          <span className="text-[10px] text-slate-500 font-mono ml-0.5 font-semibold">
             ({actualWorkedDays} Days)
           </span>
         </div>
 
         <div className="flex items-center gap-2.5 font-mono text-[11px] font-bold">
           <div className="flex items-center gap-1">
-            <span className="text-neutral-400 text-[9px] uppercase">OT:</span>
-            <span className="text-emerald-800 font-bold">
+            <span className="text-slate-400 text-[9px] uppercase">OT:</span>
+            <span className="text-emerald-700 font-bold tabular-nums">
               {formatTotalMinutes(grandTotalOtMinutes)}
             </span>
           </div>
 
           {grandTotalEarlyIncentive !== 0 && (
             <div className="flex items-center gap-1">
-              <span className="text-neutral-400 text-[9px] uppercase">Inc:</span>
-              <span className={grandTotalEarlyIncentive > 0 ? "text-emerald-800 font-bold" : "text-rose-800 font-bold"}>
+              <span className="text-slate-400 text-[9px] uppercase">Inc:</span>
+              <span className={grandTotalEarlyIncentive > 0 ? "text-emerald-700 font-bold tabular-nums" : "text-rose-700 font-bold tabular-nums"}>
                 {grandTotalEarlyIncentive > 0 ? `+₹${grandTotalEarlyIncentive}` : `-₹${Math.abs(grandTotalEarlyIncentive)}`}
               </span>
             </div>

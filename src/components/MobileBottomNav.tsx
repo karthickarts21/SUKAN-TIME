@@ -1,23 +1,37 @@
 import React from 'react';
-import { CalendarDays, Clock, Wallet } from 'lucide-react';
+import { CalendarDays, Clock, Home, User } from 'lucide-react';
 
-export type MobileTab = 'home' | 'monthLog' | 'salary';
+export type MobileTab = 'home' | 'attendance' | 'monthLog' | 'salary' | 'loans' | 'yearly' | 'planner' | 'expenses' | 'profile';
 
 interface MobileBottomNavProps {
   activeTab: MobileTab;
   onChangeTab: (tab: MobileTab) => void;
+  subViewOrigin?: 'home' | 'profile';
   loggedDaysCount?: number;
   totalDaysCount?: number;
 }
 
+const SUB_VIEW_TABS: MobileTab[] = ['salary', 'loans', 'yearly', 'planner', 'expenses'];
+
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   onChangeTab,
+  subViewOrigin = 'profile',
   loggedDaysCount = 0,
 }) => {
+  const effectiveActiveTab: MobileTab = SUB_VIEW_TABS.includes(activeTab)
+    ? subViewOrigin
+    : activeTab;
+
   const tabs = [
     {
       id: 'home' as MobileTab,
+      label: 'Home',
+      icon: Home,
+      badge: null,
+    },
+    {
+      id: 'attendance' as MobileTab,
       label: 'Attendance',
       icon: Clock,
       badge: null,
@@ -29,50 +43,50 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       badge: loggedDaysCount > 0 ? `${loggedDaysCount}d` : null,
     },
     {
-      id: 'salary' as MobileTab,
-      label: 'Salary',
-      icon: Wallet,
+      id: 'profile' as MobileTab,
+      label: 'Profile',
+      icon: User,
       badge: null,
     },
   ];
 
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-neutral-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-3 py-1.5 xl:hidden pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] px-2.5 py-1.5 xl:hidden pb-[max(0.45rem,env(safe-area-inset-bottom))]"
       aria-label="Mobile Bottom Navigation"
     >
-      <div className="grid grid-cols-3 gap-2 max-w-md mx-auto">
+      <div className="grid grid-cols-4 gap-1.5 max-w-lg mx-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
+          const isActive = effectiveActiveTab === tab.id;
 
           return (
             <button
               key={tab.id}
               type="button"
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => {
                 onChangeTab(tab.id);
-                // Smooth scroll to top when changing tab
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`relative py-1.5 px-2 rounded-xl flex flex-col items-center justify-center gap-1 transition-all cursor-pointer select-none active:scale-95 ${
+              className={`relative min-h-[44px] py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all duration-150 cursor-pointer select-none active:scale-95 ${
                 isActive
-                  ? 'text-neutral-950 font-bold bg-neutral-100/90 shadow-2xs'
-                  : 'text-neutral-500 font-medium hover:text-neutral-900 hover:bg-neutral-50/80'
+                  ? 'text-indigo-600 font-bold bg-indigo-50/90'
+                  : 'text-slate-500 font-medium hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               <div className="relative">
                 <Icon
-                  className={`w-5 h-5 transition-transform duration-200 ${
-                    isActive ? 'scale-110 text-neutral-950 stroke-[2.3]' : 'stroke-[1.8]'
+                  className={`w-[18px] h-[18px] transition-transform duration-150 ${
+                    isActive ? 'scale-105 text-indigo-600 stroke-[2.25]' : 'stroke-[1.75]'
                   }`}
                 />
                 {tab.badge && (
                   <span
-                    className={`absolute -top-1.5 -right-3 text-[9px] font-bold px-1 py-0.2 rounded-full leading-tight font-mono ${
+                    className={`absolute -top-1.5 -right-3 text-[8px] font-bold px-1 py-0.2 rounded-full leading-tight font-mono ${
                       isActive
-                        ? 'bg-emerald-600 text-white shadow-2xs'
-                        : 'bg-neutral-200 text-neutral-700'
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-200 text-slate-700'
                     }`}
                   >
                     {tab.badge}
@@ -80,17 +94,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 )}
               </div>
               <span
-                className={`text-[11px] tracking-tight leading-none ${
-                  isActive ? 'font-bold text-neutral-950' : 'font-medium text-neutral-500'
+                className={`text-[10px] tracking-tight leading-none whitespace-nowrap ${
+                  isActive ? 'font-bold text-indigo-700' : 'font-medium text-slate-500'
                 }`}
               >
                 {tab.label}
               </span>
-
-              {/* Active bottom indicator line */}
-              {isActive && (
-                <span className="absolute -bottom-1 w-8 h-0.5 rounded-full bg-neutral-950" />
-              )}
             </button>
           );
         })}

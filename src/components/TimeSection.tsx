@@ -159,20 +159,28 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
 
   const hasData = !!(entry.startTime || entry.endTime || startInput || endInput);
 
+  const badgeTones = [
+    'bg-amber-50 text-amber-700 border-amber-200/80',
+    'bg-sky-50 text-sky-700 border-sky-200/80',
+    'bg-indigo-50 text-indigo-700 border-indigo-200/80',
+    'bg-violet-50 text-violet-700 border-violet-200/80',
+  ];
+  const badgeTone = badgeTones[sectionIndex] || 'bg-slate-100 text-slate-700 border-slate-200';
+
   return (
-    <div className="bg-white border border-neutral-200/90 rounded-xl p-3 sm:p-3.5 shadow-2xs flex flex-col justify-between transition-all hover:border-neutral-300">
+    <div className="h-full bg-white border border-slate-200/85 rounded-2xl p-3.5 shadow-2xs flex flex-col justify-between transition-all duration-150 hover:border-indigo-200/90 hover:shadow-xs">
       <div>
         {/* COMPACT CARD HEADER */}
-        <div className="flex items-center justify-between gap-1 pb-2 mb-2 border-b border-neutral-100">
-          <div className="flex items-center gap-1.5">
-            <span className="w-5 h-5 rounded-md bg-neutral-900 text-white font-mono text-[10px] font-bold flex items-center justify-center">
-              {sectionIndex + 1}
+        <div className="flex items-center justify-between gap-1 pb-2.5 mb-2.5 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <span className={`w-6 h-6 rounded-lg border font-mono text-[10px] font-bold flex items-center justify-center ${badgeTone}`}>
+              0{sectionIndex + 1}
             </span>
             <div>
-              <h2 className="text-xs sm:text-sm font-bold text-neutral-900 leading-none">
+              <h2 className="text-xs sm:text-sm font-bold text-slate-900 leading-none">
                 {displayTitle}
               </h2>
-              <span className="text-[10px] text-neutral-400">{displaySubtitle}</span>
+              <span className="text-[10px] text-slate-400 font-medium">{displaySubtitle}</span>
             </div>
           </div>
 
@@ -180,7 +188,7 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
             <button
               type="button"
               onClick={handleClear}
-              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium text-neutral-400 hover:text-neutral-800 bg-neutral-100 hover:bg-neutral-200 rounded transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-slate-500 hover:text-rose-700 bg-slate-100 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
               title="Clear this session"
             >
               <RotateCcw className="w-2.5 h-2.5" />
@@ -190,19 +198,19 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
         </div>
 
         {/* INPUTS CONTAINER - SINGLE LINE FOR START & END TIME */}
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
             {/* START TIME */}
             <div>
-              <div className="flex items-center justify-between mb-0.5">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-500 truncate">
-                  START TIME
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[10px] font-semibold text-slate-500 break-words leading-snug">
+                  Start Time
                 </label>
               </div>
               <div className="flex items-center gap-1">
                 <div className="relative flex-1 min-w-0 flex items-center">
                   <div
-                    className="absolute left-2 w-3.5 h-3.5 flex items-center justify-center text-neutral-400 pointer-events-none z-10"
+                    className="absolute left-2 w-3.5 h-3.5 flex items-center justify-center text-slate-400 pointer-events-none z-10"
                     aria-hidden="true"
                   >
                     <Clock className="w-3 h-3" />
@@ -220,7 +228,7 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
                         startPeriodBtnRef.current?.focus();
                       }
                     }}
-                    className="h-9 w-full bg-neutral-50/80 border border-neutral-200 hover:border-neutral-300 focus:bg-white focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 rounded-lg pl-6 pr-1 text-center font-mono text-xs sm:text-sm font-semibold text-neutral-900 placeholder:text-neutral-400 tabular-nums transition-colors"
+                    className="h-9 w-full bg-slate-50/90 border border-slate-200/90 hover:border-slate-300 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none rounded-xl pl-6 pr-1 text-center font-mono text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 tabular-nums transition-all"
                     aria-label={`${displayTitle} Start Time`}
                   />
                 </div>
@@ -242,7 +250,7 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
                       handleStartPeriodToggle();
                     }
                   }}
-                  className="h-9 w-10 sm:w-11 rounded-lg font-mono font-bold text-xs tracking-wider uppercase transition-all bg-neutral-900 hover:bg-neutral-800 text-white border border-neutral-900 shadow-2xs cursor-pointer flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                  className="h-9 w-10 sm:w-11 rounded-xl font-mono font-bold text-xs tracking-wider uppercase transition-all bg-slate-900 hover:bg-indigo-600 text-white shadow-2xs cursor-pointer flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-1"
                   title="Click or press Space / Enter / A / P to toggle AM / PM"
                   aria-label={`${displayTitle} Start Period: ${entry.startPeriod}`}
                 >
@@ -253,15 +261,15 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
 
             {/* END TIME */}
             <div>
-              <div className="flex items-center justify-between mb-0.5">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-500 truncate">
-                  END TIME
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[10px] font-semibold text-slate-500 break-words leading-snug">
+                  End Time
                 </label>
               </div>
               <div className="flex items-center gap-1">
                 <div className="relative flex-1 min-w-0 flex items-center">
                   <div
-                    className="absolute left-2 w-3.5 h-3.5 flex items-center justify-center text-neutral-400 pointer-events-none z-10"
+                    className="absolute left-2 w-3.5 h-3.5 flex items-center justify-center text-slate-400 pointer-events-none z-10"
                     aria-hidden="true"
                   >
                     <Clock className="w-3 h-3" />
@@ -282,7 +290,7 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
                         startPeriodBtnRef.current?.focus();
                       }
                     }}
-                    className="h-9 w-full bg-neutral-50/80 border border-neutral-200 hover:border-neutral-300 focus:bg-white focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 rounded-lg pl-6 pr-1 text-center font-mono text-xs sm:text-sm font-semibold text-neutral-900 placeholder:text-neutral-400 tabular-nums transition-colors"
+                    className="h-9 w-full bg-slate-50/90 border border-slate-200/90 hover:border-slate-300 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none rounded-xl pl-6 pr-1 text-center font-mono text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 tabular-nums transition-all"
                     aria-label={`${displayTitle} End Time`}
                   />
                 </div>
@@ -301,7 +309,7 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
                       handleEndPeriodToggle();
                     }
                   }}
-                  className="h-9 w-10 sm:w-11 rounded-lg font-mono font-bold text-xs tracking-wider uppercase transition-all bg-neutral-900 hover:bg-neutral-800 text-white border border-neutral-900 shadow-2xs cursor-pointer flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                  className="h-9 w-10 sm:w-11 rounded-xl font-mono font-bold text-xs tracking-wider uppercase transition-all bg-slate-900 hover:bg-indigo-600 text-white shadow-2xs cursor-pointer flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-1"
                   title="Click or press Space / Enter / A / P to toggle AM / PM"
                   aria-label={`${displayTitle} End Period: ${entry.endPeriod}`}
                 >
@@ -311,19 +319,18 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
             </div>
           </div>
 
-          {/* WORKED TIME - DIRECTLY FOLLOWING END TIME */}
-          <div className="pt-0.5">
-            <div className="bg-neutral-50/90 rounded-lg p-2 border border-neutral-200/80 flex items-center justify-between">
-              <div>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-500 leading-tight">
-                  WORKED TIME
-                </span>
-                <span className="text-[9px] text-neutral-400">Duration</span>
-              </div>
-              <span className="font-mono font-bold text-base text-neutral-900 tabular-nums tracking-tight">
-                {duration.formatted}
-              </span>
-            </div>
+          {/* WORKED TIME - CLEAN HAIRLINE STRIP */}
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-500">
+              Worked Duration
+            </span>
+            <span
+              className={`font-mono font-bold text-sm sm:text-base tabular-nums tracking-tight ${
+                duration.minutes > 0 ? 'text-slate-900' : 'text-slate-400'
+              }`}
+            >
+              {duration.formatted}
+            </span>
           </div>
         </div>
       </div>

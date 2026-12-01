@@ -151,14 +151,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-neutral-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/55 backdrop-blur-sm animate-in fade-in duration-200">
       <div
-        className="bg-white border border-neutral-200/90 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200"
+        className="bg-white border border-slate-200/90 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
       >
         {/* HEADER */}
-        <div className="px-5 py-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-900 text-white">
+        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950 text-white">
           <div className="flex items-center gap-2.5">
             <img
               src="/logo.png"
@@ -166,10 +166,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-8 h-8 object-contain bg-transparent border-0 shadow-none outline-none"
             />
             <div>
-              <h2 className="text-sm font-bold tracking-tight">
+              <h2 className="font-display text-sm font-bold tracking-tight">
                 {currentUser ? 'Cloud Account & Sync' : isSignUp ? 'Create Account' : 'Sign In'}
               </h2>
-              <span className="text-[10px] text-neutral-400 block font-mono">
+              <span className="text-[10px] text-slate-400 block font-mono">
                 Encrypted Cloud Sync
               </span>
             </div>
@@ -177,7 +177,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -203,33 +203,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* VIEW WHEN ALREADY LOGGED IN */}
           {currentUser ? (
             <div className="space-y-4">
-              <div className="p-3.5 bg-neutral-50 rounded-xl border border-neutral-200/80 space-y-2">
+              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     Logged In User
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${
+                    className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                       syncStatus === 'error'
-                        ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
                         : syncStatus === 'offline'
-                        ? 'bg-neutral-200 text-neutral-700 border border-neutral-300'
+                        ? 'bg-slate-200/70 text-slate-700 border-slate-300'
                         : syncStatus === 'syncing' || isSyncing
-                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                        : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     }`}
                   >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        syncStatus === 'error'
-                          ? 'bg-rose-500'
-                          : syncStatus === 'offline'
-                          ? 'bg-neutral-500'
-                          : syncStatus === 'syncing' || isSyncing
-                          ? 'bg-amber-500 animate-ping'
-                          : 'bg-emerald-500'
-                      }`}
-                    />
                     {syncStatus === 'error'
                       ? 'Sync Error'
                       : syncStatus === 'offline'
@@ -239,15 +228,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       : 'Real-Time Sync Active'}
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-neutral-200 text-neutral-700 flex items-center justify-center font-bold text-xs uppercase">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-display font-bold text-xs uppercase">
                     {currentUser.email ? currentUser.email[0] : 'U'}
                   </div>
                   <div className="min-w-0">
-                    <span className="block font-semibold text-neutral-900 truncate">
+                    <span className="block font-semibold text-slate-900 break-all leading-snug">
                       {currentUser.email}
                     </span>
-                    <span className="block text-[10px] font-mono text-emerald-600 truncate">
+                    <span className="block text-[10px] font-mono text-emerald-600 break-words leading-snug">
                       ✓ Connected & Verified
                     </span>
                   </div>
@@ -255,16 +244,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               {/* CLOUD STORAGE DETAILS */}
-              <div className="p-3 bg-sky-50/60 border border-sky-200/70 rounded-xl space-y-1.5">
-                <div className="flex items-center gap-1.5 text-sky-950 font-bold text-[11px]">
-                  <Shield className="w-3.5 h-3.5 text-sky-700" />
+              <div className="p-3.5 bg-indigo-50/60 border border-indigo-200/70 rounded-2xl space-y-1.5">
+                <div className="flex items-center gap-1.5 text-indigo-950 font-bold text-[11px]">
+                  <Shield className="w-3.5 h-3.5 text-indigo-600" />
                   <span>Real-Time Cloud Sync</span>
                 </div>
-                <p className="text-[11px] text-sky-900 leading-relaxed">
+                <p className="text-[11px] text-indigo-900/85 leading-relaxed">
                   Real-time synchronization is live. Any edits made on this or any other device (PC, laptop, mobile) update automatically across all your devices.
                 </p>
                 {lastSyncedNotice && (
-                  <div className="text-[10px] font-mono text-sky-800 pt-1 border-t border-sky-200/50">
+                  <div className="text-[10px] font-mono text-indigo-700 pt-1.5 border-t border-indigo-200/60">
                     {lastSyncedNotice}
                   </div>
                 )}
@@ -277,7 +266,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     type="button"
                     onClick={onSyncNow}
                     disabled={isSyncing}
-                    className="w-full py-2.5 px-3 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="w-full py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm shadow-indigo-600/20 disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
                     <span>{isSyncing ? 'Syncing with Firestore...' : 'Sync Cloud Data Now'}</span>
@@ -299,17 +288,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             /* VIEW WHEN LOGGED OUT: EMAIL + PASSWORD FORM */
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {/* CLEAR & PROMINENT TABS FOR SIGN IN VS SIGN UP */}
-              <div className="grid grid-cols-2 p-1 bg-neutral-100 rounded-xl border border-neutral-200">
+              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
                 <button
                   type="button"
                   onClick={() => {
                     setIsSignUp(false);
-                    setErrorMsg(null);
+                    setErrorMsg('');
                   }}
                   className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
                     !isSignUp
-                      ? 'bg-white text-neutral-900 shadow-xs border border-neutral-200/80 font-extrabold'
-                      : 'text-neutral-500 hover:text-neutral-900 font-semibold'
+                      ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/70 font-extrabold'
+                      : 'text-slate-500 hover:text-slate-900 font-semibold'
                   }`}
                 >
                   Sign In
@@ -318,19 +307,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="button"
                   onClick={() => {
                     setIsSignUp(true);
-                    setErrorMsg(null);
+                    setErrorMsg('');
                   }}
                   className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
                     isSignUp
-                      ? 'bg-emerald-600 text-white shadow-xs font-extrabold'
-                      : 'text-neutral-600 hover:text-neutral-900 font-semibold'
+                      ? 'bg-indigo-600 text-white shadow-2xs font-extrabold'
+                      : 'text-slate-500 hover:text-slate-900 font-semibold'
                   }`}
                 >
                   Sign Up (New User)
                 </button>
               </div>
 
-              <p className="text-[11px] text-neutral-600 leading-normal">
+              <p className="text-[11px] text-slate-600 leading-normal">
                 {isSignUp
                   ? 'Create an account to securely save your SalaryBro attendance and salary records to Cloud Firestore.'
                   : 'Sign in to access your cloud-saved attendance records, salary settings, and daily logs.'}
@@ -338,41 +327,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               {/* EMAIL */}
               <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full pl-9 pr-3 py-2 bg-neutral-50 hover:bg-white focus:bg-white border border-neutral-300 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 rounded-lg text-xs font-medium outline-none transition-colors"
+                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl text-xs font-medium text-slate-900 outline-none transition-all"
                   />
                 </div>
               </div>
 
               {/* PASSWORD */}
               <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-9 pr-9 py-2 bg-neutral-50 hover:bg-white focus:bg-white border border-neutral-300 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 rounded-lg text-xs font-mono font-medium outline-none transition-colors"
+                    className="w-full pl-9 pr-9 py-2.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl text-xs font-mono font-medium text-slate-900 outline-none transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 p-0.5 rounded cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
@@ -382,18 +371,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* CONFIRM PASSWORD (ONLY SIGN UP) */}
               {isSignUp && (
                 <div className="space-y-1">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     Confirm Password
                   </label>
                   <div className="relative">
-                    <KeyRound className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-9 pr-3 py-2 bg-neutral-50 hover:bg-white focus:bg-white border border-neutral-300 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 rounded-lg text-xs font-mono font-medium outline-none transition-colors"
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl text-xs font-mono font-medium text-slate-900 outline-none transition-all"
                     />
                   </div>
                 </div>
@@ -403,11 +392,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 mt-2 ${
-                  isSignUp
-                    ? 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-emerald-900/10'
-                    : 'bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-950 text-white'
-                }`}
+                className="w-full py-2.5 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm shadow-indigo-600/20 disabled:opacity-50 mt-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white"
               >
                 {loading ? (
                   <>
@@ -420,11 +405,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
 
               {/* TOGGLE SIGN IN / SIGN UP */}
-              <div className="pt-2 text-center border-t border-neutral-100">
+              <div className="pt-2.5 text-center border-t border-slate-100">
                 <button
                   type="button"
                   onClick={handleToggleMode}
-                  className="text-xs text-neutral-600 hover:text-neutral-900 font-medium underline underline-offset-2 cursor-pointer"
+                  className="text-xs text-slate-600 hover:text-indigo-700 font-medium underline underline-offset-2 cursor-pointer"
                 >
                   {isSignUp
                     ? 'Already have an account? Sign In'

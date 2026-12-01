@@ -400,3 +400,69 @@ export function isLateArrivalAfter940(sections: TimeEntry[]): boolean {
   // 9:40 AM = 580 mins. If morning arrival after 9:40 AM (and not 9:30 PM / 1290)
   return startM > 580 && startM < 1200;
 }
+
+/**
+ * Returns the current time formatted in 12-hour "HH:MM" + Period ('AM' | 'PM').
+ */
+export function getCurrent12HourTime(now: Date = new Date()): { time: string; period: Period } {
+  const hours24 = now.getHours();
+  const minutes = now.getMinutes();
+  const period: Period = hours24 >= 12 ? 'PM' : 'AM';
+  let hours12 = hours24 % 12;
+  if (hours12 === 0) hours12 = 12;
+  return {
+    time: `${pad2(hours12)}:${pad2(minutes)}`,
+    period,
+  };
+}
+
+/**
+ * Returns the index (0..3) of the first session that has been punched in (startTime set)
+ * but not yet punched out (endTime empty). Returns -1 if none is open.
+ */
+export function findActiveOpenSessionIndex(sections?: TimeEntry[]): number {
+  if (!Array.isArray(sections)) return -1;
+  for (let i = 0; i < Math.min(4, sections.length); i++) {
+    const s = sections[i];
+    if (s && typeof s.startTime === 'string' && s.startTime.trim() !== '' && (!s.endTime || s.endTime.trim() === '')) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Returns the index (0..3) of the first completely empty session slot.
+ * Returns -1 if all 4 sessions already have data.
+ */
+export function findNextEmptySessionIndex(sections?: TimeEntry[]): number {
+  if (!Array.isArray(sections)) return 0;
+  for (let i = 0; i < 4; i++) {
+    const s = sections[i];
+    if (!s || ((!s.startTime || s.startTime.trim() === '') && (!s.endTime || s.endTime.trim() === ''))) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Computes elapsed minutes from a session's startTime + startPeriod up to `now`.
+ */
+export function calculateElapsedMinutesSince(
+  startTime: string,
+  startPeriod: Period,
+  now: Date = new Date()
+): number {
+  const startMin = parseTimeToMinutes(startTime, startPeriod);
+  if (startMin === null) return 0;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  let diff = nowMin - startMin;
+  if (diff < 0) {
+    // Handle overnight wrap within a shift window
+    const wrapped = diff + 24 * 60;
+    return wrapped <= 16 * 60 ? wrapped : 0;
+  }
+  return diff;
+}
+

@@ -26,53 +26,55 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-neutral-900/60 backdrop-blur-xs"
+      className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-neutral-200 p-6 space-y-4"
+        className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-6 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
             <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                isDanger ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                isDanger
+                  ? 'bg-rose-50 text-rose-600 border-rose-200/80'
+                  : 'bg-amber-50 text-amber-600 border-amber-200/80'
               }`}
             >
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-neutral-900 leading-snug">{title}</h3>
-              <p className="text-xs text-neutral-500 mt-0.5">Please confirm your action</p>
+              <h3 className="font-display text-base font-bold text-slate-900 leading-snug">{title}</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Please confirm your action</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="p-1.5 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-sm text-neutral-600 leading-relaxed">{message}</p>
+        <p className="text-sm text-slate-600 leading-relaxed">{message}</p>
 
         <div className="flex items-center justify-end gap-2.5 pt-2">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-xs font-semibold text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg border border-neutral-200 transition-colors cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`px-4 py-2 text-xs font-bold uppercase tracking-wider text-white rounded-lg transition-colors shadow-xs cursor-pointer ${
+            className={`px-4 py-2 text-xs font-bold uppercase tracking-wider text-white rounded-xl transition-colors shadow-sm cursor-pointer ${
               isDanger
-                ? 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800'
-                : 'bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-950'
+                ? 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 shadow-rose-600/20'
+                : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 shadow-indigo-600/20'
             }`}
           >
             {confirmLabel}
