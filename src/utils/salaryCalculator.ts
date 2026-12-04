@@ -1,6 +1,6 @@
 import { DayRecord, MonthData, SalarySettings, MonthSalaryCalculation, WeeklyHoursSummary } from '../types';
 import { getDaysInMonth, getMonthIndex, getYearFromDate, isPastOrToday } from './dateUtils';
-import { calculateTotalDuration, formatSignedOtMinutes, formatTotalMinutes } from './timeCalculator';
+import { calculateEarlyIncentive, calculateTotalDuration, formatSignedOtMinutes, formatTotalMinutes } from './timeCalculator';
 import { MONTHS } from './storage';
 
 export const SALARY_SETTINGS_KEY = 'BROTIME_SALARY_SETTINGS';
@@ -279,8 +279,13 @@ export function calculateMonthlySalary(
       // Requirement: half day kku "Early Incentive" -150 varanum
       if (isHalfDay) {
         autoEarlyIncentive += -150;
-      } else if (entry.earlyIncentive !== undefined) {
-        autoEarlyIncentive += entry.earlyIncentive;
+      } else {
+        const computedEarly = calculateEarlyIncentive(entry.sections, dutyMins);
+        if (computedEarly.hasEntries) {
+          autoEarlyIncentive += computedEarly.amount;
+        } else if (entry.earlyIncentive !== undefined) {
+          autoEarlyIncentive += entry.earlyIncentive;
+        }
       }
 
       if (totals.totalMinutes > 0 || isManualHalf) {

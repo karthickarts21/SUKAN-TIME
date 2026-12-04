@@ -289,12 +289,12 @@ export function calculateEarlyIncentive(
     };
   }
 
-  // 2. 9.40 am kku mela vanthu, 6.30 pm kku mela iruntha -> -300
+  // 2. 9.40 am kku mela vanthu, 6.30 pm kku mela iruntha -> -150
   if (isStartAfter940 && isEndAtOrAfter630) {
     return {
-      amount: -300,
-      formatted: '-300',
-      reason: 'Late arrival after 9:40 AM (-300)',
+      amount: -150,
+      formatted: '-150',
+      reason: 'Late arrival after 9:40 AM (-150)',
       hasEntries: true,
     };
   }
@@ -350,9 +350,9 @@ export function calculateEarlyIncentive(
 
   if (isStartAfter940 && latestEndMinutes === null) {
     return {
-      amount: -300,
-      formatted: '-300',
-      reason: 'Started after 9:40 AM (-300)',
+      amount: -150,
+      formatted: '-150',
+      reason: 'Started after 9:40 AM (-150)',
       hasEntries: true,
     };
   }

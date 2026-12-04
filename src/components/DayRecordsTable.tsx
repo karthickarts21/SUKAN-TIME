@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { DayRecord, MonthData, SalarySettings, TimeEntry } from '../types';
-import { calculateTotalDuration, formatSignedOtMinutes, formatTotalMinutes, isLateArrivalAfter940 } from '../utils/timeCalculator';
+import { calculateEarlyIncentive, calculateTotalDuration, formatSignedOtMinutes, formatTotalMinutes, isLateArrivalAfter940 } from '../utils/timeCalculator';
 import { getDaysInMonth, getYearFromDate, isPastOrToday, isSunday } from '../utils/dateUtils';
 import { createEmptyTimeEntry, MONTHS } from '../utils/storage';
 import { calculateWeeklyWorkingHours, parseDutyHoursToMinutes } from '../utils/salaryCalculator';
@@ -129,6 +129,15 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
     0
   );
 
+  const getEffectiveEarlyInc = (entry: DayRecord, isHalf: boolean): number => {
+    const isSun = isSunday(entry.dayNumber, selectedMonth, currentYear);
+    const isManualHol = manualHolidays.includes(entry.dayNumber);
+    if (isSun || isManualHol) return 0;
+    if (isHalf) return -150;
+    const computed = calculateEarlyIncentive(entry.sections, dutyMins);
+    return computed.hasEntries ? computed.amount : (entry.earlyIncentive || 0);
+  };
+
   const grandTotalEarlyIncentive = (Object.values(dailyEntries) as DayRecord[]).reduce(
     (acc: number, entry: DayRecord) => {
       const isSun = isSunday(entry.dayNumber, selectedMonth, currentYear);
@@ -136,7 +145,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
       if (isSun || isManualHol) return acc;
       const totals = calculateTotalDuration(entry.sections);
       const isHalf = totals.totalMinutes > 0 && totals.totalMinutes <= halfDutyMinsThreshold;
-      const inc = isHalf ? -150 : (entry.earlyIncentive || 0);
+      const inc = getEffectiveEarlyInc(entry, isHalf);
       return acc + inc;
     },
     0
@@ -383,8 +392,8 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                     </div>
 
                     {isSaved && (() => {
-                      const effectiveEarlyInc = isHalfDay ? -150 : entry.earlyIncentive;
-                      if (effectiveEarlyInc === undefined || effectiveEarlyInc === 0) return null;
+                      const effectiveEarlyInc = getEffectiveEarlyInc(entry, isHalfDay);
+                      if (effectiveEarlyInc === 0) return null;
                       return (
                         <div className="flex items-center gap-1">
                           <span className="text-[10px] font-medium text-slate-500">Inc:</span>
@@ -552,8 +561,8 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                       </td>
                       <td className="px-1 sm:px-1.5 py-2 text-center font-mono font-bold tabular-nums text-[10px]">
                         {isSaved && (() => {
-                          const effectiveEarlyInc = isHalfDay ? -150 : entry.earlyIncentive;
-                          if (effectiveEarlyInc !== undefined && effectiveEarlyInc !== 0) {
+                          const effectiveEarlyInc = getEffectiveEarlyInc(entry, isHalfDay);
+                          if (effectiveEarlyInc !== 0) {
                             return (
                               <span
                                 className={`px-1 py-0.2 rounded-md font-bold text-[9px] ${
