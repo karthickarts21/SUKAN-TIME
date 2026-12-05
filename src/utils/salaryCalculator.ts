@@ -1,7 +1,7 @@
 import { DayRecord, MonthData, SalarySettings, MonthSalaryCalculation, WeeklyHoursSummary } from '../types';
 import { getDaysInMonth, getMonthIndex, getYearFromDate, isPastOrToday } from './dateUtils';
 import { calculateEarlyIncentive, calculateTotalDuration, formatSignedOtMinutes, formatTotalMinutes } from './timeCalculator';
-import { MONTHS } from './storage';
+import { loadAdvanceLoans, getAdvanceLoanPaid, getAdvanceLoanRemaining, MONTHS } from './storage';
 
 export const SALARY_SETTINGS_KEY = 'BROTIME_SALARY_SETTINGS';
 
@@ -17,6 +17,7 @@ export const DEFAULT_SALARY_SETTINGS: SalarySettings = {
   bankTransferAmount: 0,
   bankTransferMode: 'basic',
   timeFormat: '12h',
+  isDarkMode: false,
 };
 
 /**
@@ -531,7 +532,19 @@ export function calculateMonthlySalary(
   const isPfDefault = true;
   const isEsiDefault = true;
 
-  const defaultAdvance = settings.defaultAdvance ?? 0;
+  const activeLoans = loadAdvanceLoans();
+  let trackerSuggestedAdvance = 0;
+  for (const item of activeLoans) {
+    if (item.type === 'advance') {
+      const remaining = getAdvanceLoanRemaining(item);
+      if (remaining > 0) {
+        const planned = item.monthlyEmi && item.monthlyEmi > 0 ? Math.min(item.monthlyEmi, remaining) : remaining;
+        trackerSuggestedAdvance += planned;
+      }
+    }
+  }
+
+  const defaultAdvance = trackerSuggestedAdvance > 0 ? trackerSuggestedAdvance : (settings.defaultAdvance ?? 0);
 
   // Requirement:
   // "Day Selector la 'unpaid Leave' Add pannirunthalum 'DEDUCTIONS' la irukka 'Leave Incentive' la 3 days & Etc.... athukku mela 'Leave' nna (2 days Bonus) kalichi thaa 'DEDUCTIONS' la 'Leave Incentive' 1 day, Etc Salary - aaganum"

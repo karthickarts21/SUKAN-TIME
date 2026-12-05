@@ -65,6 +65,7 @@ export interface SalarySettings {
   bankTransferAmount?: number; // Fixed/Default Bank Transfer amount e.g. 25000
   bankTransferMode?: 'basic' | 'fixed' | 'full'; // 'basic' = Transfer Basic Salary, 'fixed' = Fixed Amount, 'full' = Full Net
   timeFormat?: TimeFormat;     // '12h' (standard AM/PM) or '24h' (00:00 - 23:59)
+  isDarkMode?: boolean;        // Dark / Night mode toggle
 }
 
 export interface MonthSalaryCalculation {

@@ -110,6 +110,17 @@ export default function App() {
   const [lastSyncedNotice, setLastSyncedNotice] = useState<string>('');
   const [syncStatus, setSyncStatus] = useState<'connected' | 'syncing' | 'offline' | 'error' | 'disconnected'>('disconnected');
 
+  useEffect(() => {
+    const hasPromptedAuth = sessionStorage.getItem('SALARYBRO_AUTH_PROMPTED');
+    if (!currentUser && !hasPromptedAuth) {
+      const timer = setTimeout(() => {
+        setIsAuthModalOpen(true);
+        sessionStorage.setItem('SALARYBRO_AUTH_PROMPTED', 'true');
+      }, 700);
+      return () => clearTimeout(timer);
+    }
+  }, [currentUser]);
+
   // Salary Settings, Advances/Loans, Expenses, Menu & Daily Reminder state
   const [salarySettings, setSalarySettings] = useState<SalarySettings>(() => loadSalarySettings());
   const [advanceLoans, setAdvanceLoans] = useState<AdvanceLoanItem[]>(() => loadAdvanceLoans());

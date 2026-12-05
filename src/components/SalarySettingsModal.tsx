@@ -82,6 +82,10 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
       : (settings.basicSalary ? settings.basicSalary.toString() : '')
   );
 
+  const [isDarkModeInput, setIsDarkModeInput] = useState<boolean>(
+    Boolean(settings.isDarkMode)
+  );
+
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState<boolean>(false);
   const [initialSnapshot, setInitialSnapshot] = useState({
@@ -93,6 +97,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
     defaultAdvance: '0',
     defaultOtherDeduction: '0',
     bankTransfer: '',
+    isDarkMode: false,
   });
 
   // Sync state when props change
@@ -110,6 +115,8 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
           ? settings.bankTransferAmount.toString()
           : (settings.basicSalary ? settings.basicSalary.toString() : '');
 
+      const darkVal = Boolean(settings.isDarkMode);
+
       setBasicSalaryInput(basicVal);
       setDutyHoursInput(dutyVal);
       setWeeklyOffInput(offVal);
@@ -118,6 +125,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
       setDefaultAdvanceInput(advVal);
       setDefaultOtherDeductionInput(otherVal);
       setBankTransferInput(bankVal);
+      setIsDarkModeInput(darkVal);
 
       setInitialSnapshot({
         basicSalary: basicVal,
@@ -128,6 +136,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
         defaultAdvance: advVal,
         defaultOtherDeduction: otherVal,
         bankTransfer: bankVal,
+        isDarkMode: darkVal,
       });
 
       setSavedNotice(false);
@@ -145,7 +154,8 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
     defaultEsiInput !== initialSnapshot.defaultEsi ||
     defaultAdvanceInput !== initialSnapshot.defaultAdvance ||
     defaultOtherDeductionInput !== initialSnapshot.defaultOtherDeduction ||
-    bankTransferInput !== initialSnapshot.bankTransfer;
+    bankTransferInput !== initialSnapshot.bankTransfer ||
+    isDarkModeInput !== initialSnapshot.isDarkMode;
 
   const handleRequestClose = () => {
     if (isDirty) {
@@ -167,6 +177,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
     defaultAdvance: Math.max(0, parseInt(defaultAdvanceInput, 10) || 0),
     defaultOtherDeduction: Math.max(0, parseInt(defaultOtherDeductionInput, 10) || 0),
     bankTransferAmount: Math.max(0, parseInt(bankTransferInput, 10) || 0),
+    isDarkMode: isDarkModeInput,
   };
 
   const salaryCalc = calculateMonthlySalary(selectedMonth, monthData, previewSettings);
@@ -183,6 +194,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
       defaultAdvance: Math.max(0, parseInt(defaultAdvanceInput, 10) || 0),
       defaultOtherDeduction: Math.max(0, parseInt(defaultOtherDeductionInput, 10) || 0),
       bankTransferAmount: Math.max(0, parseInt(bankTransferInput, 10) || 0),
+      isDarkMode: isDarkModeInput,
     };
     onSaveSettings(updated);
     setInitialSnapshot({
@@ -194,6 +206,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
       defaultAdvance: defaultAdvanceInput,
       defaultOtherDeduction: defaultOtherDeductionInput,
       bankTransfer: bankTransferInput,
+      isDarkMode: isDarkModeInput,
     });
     // Immediately close modal after saving as requested by user
     onClose();
@@ -546,6 +559,35 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+
+          {/* SECTION 1D: DISPLAY & THEME SETTING (DARK MODE) */}
+          <div className="bg-slate-900 text-white p-4 rounded-xl border border-slate-800 space-y-3 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100">
+                  Dark / Night Mode Theme
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Enable dark theme for comfortable viewing during night shifts or low-light environments.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDarkModeInput((prev) => !prev)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                  isDarkModeInput ? 'bg-indigo-600' : 'bg-slate-700'
+                }`}
+                role="switch"
+                aria-checked={isDarkModeInput}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                    isDarkModeInput ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
             </div>
           </div>
 
