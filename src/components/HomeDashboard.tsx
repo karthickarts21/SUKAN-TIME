@@ -5,11 +5,8 @@ import {
   CalendarCheck2,
   CalendarDays,
   Clock,
-  Edit3,
   Fuel,
   HandCoins,
-  LogIn,
-  LogOut,
   Palmtree,
   Sparkles,
   Sun,
@@ -30,10 +27,8 @@ import {
   calculateElapsedMinutesSince,
   calculateTotalDuration,
   findActiveOpenSessionIndex,
-  findNextEmptySessionIndex,
   formatSignedOtMinutes,
   formatTotalMinutes,
-  getCurrent12HourTime,
 } from '../utils/timeCalculator';
 import { getYearFromDate, isSunday } from '../utils/dateUtils';
 import {
@@ -52,7 +47,7 @@ interface HomeDashboardProps {
   advanceLoans: AdvanceLoanItem[];
   expenses: ExpenseClaimItem[];
   settings: SalarySettings;
-  onPunchInOut: () => void;
+  onPunchInOut?: () => void;
   onGoToTodayAttendance: () => void;
   onGoToSalary: () => void;
   onGoToMonthLog: () => void;
@@ -70,7 +65,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   advanceLoans,
   expenses,
   settings,
-  onPunchInOut,
   onGoToTodayAttendance,
   onGoToSalary,
   onGoToMonthLog,
@@ -109,13 +103,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   }, [effectiveTodayMonthData, todayDateStr, todayDayNum]);
 
   const openSessionIdx = findActiveOpenSessionIndex(todaySections);
-  const nextEmptyIdx = findNextEmptySessionIndex(todaySections);
   const isPunchedIn = openSessionIdx !== -1;
   const openSession = isPunchedIn && todaySections ? todaySections[openSessionIdx] : null;
   const elapsedMinutes = openSession
     ? calculateElapsedMinutesSince(openSession.startTime, openSession.startPeriod, now)
     : 0;
-  const now12 = getCurrent12HourTime(now);
 
   // Determine Today's record if viewing current calendar month, else currently selected day
   const isViewingActualCurrentMonth = selectedMonth === actualCurrentMonth;
@@ -399,61 +391,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
           </div>
 
-          {/* 1-TAP PUNCH IN / PUNCH OUT + EDIT BUTTON */}
-          {isPunchedIn ? (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onPunchInOut}
-                className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white rounded-xl text-xs font-bold tracking-wide transition-all shadow-sm shadow-rose-600/20 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
-              >
-                <LogOut className="w-3.5 h-3.5 shrink-0" />
-                <span className="font-mono tabular-nums">
-                  Punch Out · {now12.time} {now12.period}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={onGoToTodayAttendance}
-                className="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                title="Edit today's sessions manually"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </button>
-            </div>
-          ) : nextEmptyIdx !== -1 ? (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onPunchInOut}
-                className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold tracking-wide transition-all shadow-sm shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
-              >
-                <LogIn className="w-3.5 h-3.5 shrink-0" />
-                <span className="font-mono tabular-nums">
-                  Punch In · {now12.time} {now12.period}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={onGoToTodayAttendance}
-                className="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                title="Edit today's sessions manually"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onGoToTodayAttendance}
-              className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white rounded-xl text-xs font-bold tracking-wide transition-all shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
-            >
-              <span>All 4 Sessions Logged · Edit Today</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          )}
+          {/* OPEN ATTENDANCE BUTTON */}
+          <button
+            type="button"
+            onClick={onGoToTodayAttendance}
+            className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white rounded-xl text-xs font-bold tracking-wide transition-all shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          >
+            <span>{isViewingActualCurrentMonth ? "Log / Edit Today's Attendance" : 'Open Daily Attendance'}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </section>
 
         {/* 2. NET SALARY SNAPSHOT CARD */}

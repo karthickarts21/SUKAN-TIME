@@ -80,7 +80,7 @@ import {
   saveReminderConfig,
   triggerBrowserTimeNotification,
 } from './utils/reminder';
-import { BellRing, LogIn, LogOut, Palmtree, Plus, RotateCcw, StickyNote, UserX, X } from 'lucide-react';
+import { BellRing, Palmtree, Plus, RotateCcw, StickyNote, UserX, X } from 'lucide-react';
 
 export default function App() {
   const [appState, setAppState] = useState(() => loadStorage());
@@ -1903,32 +1903,6 @@ export default function App() {
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {/* Quick 1-Tap Punch In / Punch Out (shown only when viewing Today) */}
-                    {isViewingToday && (activeOpenSessionIdx !== -1 || activeNextEmptyIdx !== -1) && (
-                      <button
-                        type="button"
-                        onClick={handlePunchInOut}
-                        className={`px-2.5 py-1.5 rounded-xl text-white transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs text-xs font-bold whitespace-nowrap shrink-0 ${
-                          activeOpenSessionIdx !== -1
-                            ? 'bg-rose-600 hover:bg-rose-700'
-                            : 'bg-emerald-600 hover:bg-emerald-700'
-                        }`}
-                        title={activeOpenSessionIdx !== -1 ? 'Stamp current time as Punch Out' : 'Stamp current time as Punch In'}
-                      >
-                        {activeOpenSessionIdx !== -1 ? (
-                          <>
-                            <LogOut className="w-3.5 h-3.5" />
-                            <span>Punch Out</span>
-                          </>
-                        ) : (
-                          <>
-                            <LogIn className="w-3.5 h-3.5" />
-                            <span>Punch In</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-
                     {hasAnyActiveSessionTimes && (
                       <button
                         type="button"

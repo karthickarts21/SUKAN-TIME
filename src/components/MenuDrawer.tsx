@@ -112,7 +112,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
     icon: React.ComponentType<{ className?: string }>;
     origin?: 'home' | 'profile';
   }[] = [
-    { id: 'home', label: 'Home Dashboard', subtitle: 'Overview & 1-tap punch', icon: Home },
+    { id: 'home', label: 'Home Dashboard', subtitle: 'Overview & monthly summary', icon: Home },
     { id: 'attendance', label: 'Daily Attendance', subtitle: 'Log sessions & daily note', icon: Clock },
     { id: 'monthLog', label: 'Monthly Log', subtitle: `${selectedMonth} table & weekly hours`, icon: CalendarDays },
     { id: 'salary', label: 'Monthly Salary', subtitle: 'Earnings, incentives & deductions', icon: Wallet, origin: 'profile' },
