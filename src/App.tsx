@@ -105,12 +105,14 @@ export default function App() {
 
   // Firebase Auth & Cloud Sync State
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authInitialized, setAuthInitialized] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncedNotice, setLastSyncedNotice] = useState<string>('');
   const [syncStatus, setSyncStatus] = useState<'connected' | 'syncing' | 'offline' | 'error' | 'disconnected'>('disconnected');
 
   useEffect(() => {
+    if (!authInitialized) return;
     const hasPromptedAuth = sessionStorage.getItem('SALARYBRO_AUTH_PROMPTED');
     if (!currentUser && !hasPromptedAuth) {
       const timer = setTimeout(() => {
@@ -119,7 +121,7 @@ export default function App() {
       }, 700);
       return () => clearTimeout(timer);
     }
-  }, [currentUser]);
+  }, [authInitialized, currentUser]);
 
   // Salary Settings, Advances/Loans, Expenses, Menu & Daily Reminder state
   const [salarySettings, setSalarySettings] = useState<SalarySettings>(() => loadSalarySettings());
@@ -303,6 +305,7 @@ export default function App() {
       }
 
       setCurrentUser(user);
+      setAuthInitialized(true);
 
       if (user && user.uid) {
         setSyncStatus('syncing');
