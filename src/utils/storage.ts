@@ -284,7 +284,29 @@ export function saveAdvanceLoans(items: AdvanceLoanItem[]): void {
 
 export function getAdvanceLoanPaid(item: AdvanceLoanItem): number {
   if (!Array.isArray(item.repayments)) return 0;
-  return item.repayments.reduce((sum, r) => sum + (typeof r.amount === 'number' && r.amount > 0 ? r.amount : 0), 0);
+  let paid = item.repayments.reduce((sum, r) => sum + (typeof r.amount === 'number' && r.amount > 0 ? r.amount : 0), 0);
+
+  // Also check if any stored month salary data has advance deductions that apply to this advance item
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as AppStorage;
+      if (parsed && parsed.months) {
+        for (const [mName, mData] of Object.entries(parsed.months)) {
+          if (mData && mData.salaryData && typeof mData.salaryData.advance === 'number' && mData.salaryData.advance > 0) {
+            const hasRepaymentForMonth = item.repayments.some(r => r.monthName?.toUpperCase() === mName.toUpperCase());
+            if (!hasRepaymentForMonth) {
+              paid += mData.salaryData.advance;
+            }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    // ignore
+  }
+
+  return paid;
 }
 
 export function getAdvanceLoanRemaining(item: AdvanceLoanItem): number {

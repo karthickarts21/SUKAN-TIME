@@ -261,6 +261,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
                 </span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="500"
                   value={targetInput}
@@ -477,6 +478,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
             </label>
             <input
               type="number"
+              inputMode="decimal"
               min="0"
               step="0.5"
               value={plannedOtHours}
@@ -494,6 +496,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
             </label>
             <input
               type="number"
+              inputMode="numeric"
               min="0"
               step="1"
               value={plannedBills}

@@ -513,6 +513,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
               <label className="text-xs font-semibold text-slate-700">Total Amount (₹)</label>
               <input
                 type="number"
+                inputMode="decimal"
                 min="1"
                 step="any"
                 required
@@ -529,6 +530,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
               </label>
               <input
                 type="number"
+                inputMode="decimal"
                 min="1"
                 step="any"
                 value={formEmi}
@@ -821,6 +823,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                         </label>
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="1"
                           max={remaining}
                           step="any"

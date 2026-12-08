@@ -44,19 +44,92 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
 
   const [startInput, setStartInput] = useState(() => entry.startTime || '');
   const [endInput, setEndInput] = useState(() => entry.endTime || '');
+  const isStartFocusedRef = useRef<boolean>(false);
+  const isEndFocusedRef = useRef<boolean>(false);
 
-  // Keep local inputs in sync when entry changes externally
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
+      : false
+  );
+
   useEffect(() => {
-    setStartInput(entry.startTime || '');
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px), (pointer: coarse)');
+    const handleMediaChange = () => setIsMobile(mq.matches);
+    handleMediaChange();
+    mq.addEventListener('change', handleMediaChange);
+    return () => mq.removeEventListener('change', handleMediaChange);
+  }, []);
+
+  // Keep local inputs in sync when entry changes externally (not while actively typing)
+  useEffect(() => {
+    if (!isStartFocusedRef.current) {
+      setStartInput(entry.startTime || '');
+    }
   }, [entry.startTime]);
 
   useEffect(() => {
-    setEndInput(entry.endTime || '');
+    if (!isEndFocusedRef.current) {
+      setEndInput(entry.endTime || '');
+    }
   }, [entry.endTime]);
+
+  // Mobile-only live auto-formatter: typing "812" -> "8:12", "1030" -> "10:30", "0812" -> "08:12"
+  const formatMobileTimeInput = (val: string, prev: string): string => {
+    const normalized = val.replace(/\./g, ':');
+    const isDeleting = val.length < prev.length;
+
+    if (isDeleting && normalized.endsWith(':')) {
+      return normalized.slice(0, -1).replace(/\D/g, '');
+    }
+
+    if (!isDeleting && /^\d{1,2}:$/.test(normalized)) {
+      return normalized;
+    }
+
+    let digits = normalized.replace(/\D/g, '');
+    if (!digits) return '';
+
+    if (digits[0] === '0') {
+      digits = digits.slice(0, 4);
+    } else if (digits[0] === '1') {
+      if (digits.length >= 2) {
+        const twoDigitHour = parseInt(digits.slice(0, 2), 10);
+        digits = twoDigitHour <= 12 ? digits.slice(0, 4) : digits.slice(0, 3);
+      }
+    } else {
+      digits = digits.slice(0, 3);
+    }
+
+    if (digits.length === 1) {
+      return digits;
+    }
+
+    if (digits.length === 2) {
+      if (/^\d:\d$/.test(normalized)) {
+        return `${digits[0]}:${digits[1]}`;
+      }
+      const num = parseInt(digits, 10);
+      if (digits[0] === '0' || (num >= 10 && num <= 12)) {
+        return digits;
+      }
+      return `${digits[0]}:${digits[1]}`;
+    }
+
+    if (digits.length === 3) {
+      if (digits[0] === '0') {
+        return `${digits.slice(0, 2)}:${digits[2]}`;
+      }
+      return `${digits[0]}:${digits.slice(1)}`;
+    }
+
+    return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
+  };
 
   // Clean and auto format time string on blur
   const cleanAndFormatTime = (raw: string) => {
-    let clean = raw.replace(/[^\d:]/g, '').trim();
+    let clean = raw.replace(/\./g, ':').replace(/[^\d:]/g, '').trim();
     if (!clean) return '';
     const maxH = 12;
     const minH = 1;
@@ -71,12 +144,14 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
         let h = parseInt(clean.substring(0, 1), 10);
         let m = parseInt(clean.substring(1), 10);
         if (h > maxH) h = maxH;
+        if (h < minH) h = minH;
         if (m > 59) m = 59;
         clean = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
       } else if (clean.length >= 4) {
         let h = parseInt(clean.substring(0, 2), 10);
         let m = parseInt(clean.substring(2, 4), 10);
         if (h > maxH) h = maxH;
+        if (h < minH) h = minH;
         if (m > 59) m = 59;
         clean = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
       }
@@ -95,20 +170,31 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
     return clean;
   };
 
-  const handleStartTimeChange = (val: string) => {
-    setStartInput(val);
-    const trimmed = val.trim();
+  const commitIfCompleteTime = (formattedVal: string, field: 'startTime' | 'endTime') => {
+    const trimmed = formattedVal.trim();
     if (!trimmed) {
-      onChange({ ...entry, startTime: '' });
+      onChange({ ...entry, [field]: '' });
       return;
     }
-    // If complete HH:MM typed
-    if (/^\d{2}:\d{2}$/.test(trimmed)) {
-      onChange({ ...entry, startTime: trimmed });
+    const match = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+    if (match) {
+      const h = parseInt(match[1], 10);
+      const m = parseInt(match[2], 10);
+      if (h >= 1 && h <= 12 && m >= 0 && m <= 59) {
+        const padded = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+        onChange({ ...entry, [field]: padded });
+      }
     }
   };
 
+  const handleStartTimeChange = (val: string) => {
+    const nextVal = isMobile ? formatMobileTimeInput(val, startInput) : val;
+    setStartInput(nextVal);
+    commitIfCompleteTime(nextVal, 'startTime');
+  };
+
   const handleStartBlur = () => {
+    isStartFocusedRef.current = false;
     const formatted = cleanAndFormatTime(startInput);
     setStartInput(formatted);
     if (!formatted) {
@@ -119,19 +205,13 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
   };
 
   const handleEndTimeChange = (val: string) => {
-    setEndInput(val);
-    const trimmed = val.trim();
-    if (!trimmed) {
-      onChange({ ...entry, endTime: '' });
-      return;
-    }
-    // If complete HH:MM typed
-    if (/^\d{2}:\d{2}$/.test(trimmed)) {
-      onChange({ ...entry, endTime: trimmed });
-    }
+    const nextVal = isMobile ? formatMobileTimeInput(val, endInput) : val;
+    setEndInput(nextVal);
+    commitIfCompleteTime(nextVal, 'endTime');
   };
 
   const handleEndBlur = () => {
+    isEndFocusedRef.current = false;
     const formatted = cleanAndFormatTime(endInput);
     setEndInput(formatted);
     if (!formatted) {
@@ -218,8 +298,13 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
                   <input
                     ref={startTimeInputRef}
                     type="text"
+                    inputMode={isMobile ? 'numeric' : undefined}
+                    autoComplete="off"
                     placeholder="09:00"
                     value={startInput}
+                    onFocus={() => {
+                      isStartFocusedRef.current = true;
+                    }}
                     onChange={(e) => handleStartTimeChange(e.target.value)}
                     onBlur={handleStartBlur}
                     onKeyDown={(e) => {
@@ -277,8 +362,13 @@ export const TimeSection: React.FC<TimeSectionProps> = ({
                   <input
                     ref={endTimeInputRef}
                     type="text"
+                    inputMode={isMobile ? 'numeric' : undefined}
+                    autoComplete="off"
                     placeholder="01:00"
                     value={endInput}
+                    onFocus={() => {
+                      isEndFocusedRef.current = true;
+                    }}
                     onChange={(e) => handleEndTimeChange(e.target.value)}
                     onBlur={handleEndBlur}
                     onKeyDown={(e) => {

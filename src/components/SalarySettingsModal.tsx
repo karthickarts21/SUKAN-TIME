@@ -280,6 +280,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
               </span>
               <input
                 type="number"
+                inputMode="decimal"
                 min="0"
                 step="500"
                 value={basicSalaryInput}
@@ -314,8 +315,31 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
               </label>
               <input
                 type="text"
+                inputMode="numeric"
                 value={dutyHoursInput}
-                onChange={(e) => setDutyHoursInput(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\./g, ':');
+                  const isMobileScreen =
+                    typeof window !== 'undefined' &&
+                    window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+                  if (isMobileScreen) {
+                    const isDeleting = val.length < dutyHoursInput.length;
+                    if (isDeleting && val.endsWith(':')) {
+                      setDutyHoursInput(val.slice(0, -1).replace(/\D/g, ''));
+                      return;
+                    }
+                    const digits = val.replace(/\D/g, '').slice(0, 4);
+                    if (digits.length === 3 && digits[0] !== '0') {
+                      setDutyHoursInput(`0${digits[0]}:${digits.slice(1)}`);
+                      return;
+                    }
+                    if (digits.length === 4) {
+                      setDutyHoursInput(`${digits.slice(0, 2)}:${digits.slice(2, 4)}`);
+                      return;
+                    }
+                  }
+                  setDutyHoursInput(val);
+                }}
                 placeholder="08:30"
                 className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 rounded-lg font-mono font-bold text-sm text-neutral-900 text-center outline-none shadow-2xs"
               />
@@ -389,6 +413,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
                   </span>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     value={defaultPfInput}
                     onChange={(e) => setDefaultPfInput(e.target.value)}
@@ -421,6 +446,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
                   </span>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     value={defaultEsiInput}
                     onChange={(e) => setDefaultEsiInput(e.target.value)}
@@ -453,6 +479,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
                   </span>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     value={defaultAdvanceInput}
                     onChange={(e) => setDefaultAdvanceInput(e.target.value)}
@@ -485,6 +512,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
                   </span>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     value={defaultOtherDeductionInput}
                     onChange={(e) => setDefaultOtherDeductionInput(e.target.value)}
@@ -532,6 +560,7 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
                 </span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   value={bankTransferInput}
                   onChange={(e) => setBankTransferInput(e.target.value)}

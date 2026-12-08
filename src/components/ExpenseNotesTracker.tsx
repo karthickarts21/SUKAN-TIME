@@ -502,6 +502,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                   <label className="text-xs font-semibold text-slate-700">Amount (₹)</label>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min="1"
                     step="any"
                     required

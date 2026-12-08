@@ -1,5 +1,5 @@
 // BroTime PWA Service Worker
-const CACHE_NAME = 'brotime-pwa-v1';
+const CACHE_NAME = 'brotime-pwa-v2';
 
 // Precache essential static shell assets
 const PRECACHE_ASSETS = [
@@ -61,10 +61,15 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Security & Safety: Never intercept Firebase Auth, Firestore, or external APIs
+  // Security & Safety: Never intercept Firebase Auth, Firestore, external APIs, or Vite dev source files
   if (
     BYPASS_DOMAINS.some((domain) => url.hostname.includes(domain)) ||
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.endsWith('.tsx') ||
+    url.pathname.endsWith('.ts') ||
     !url.protocol.startsWith('http')
   ) {
     return;
@@ -93,24 +98,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets - Stale-While-Revalidate
+  // Same-origin static assets - Network first with offline cache fallback so updates appear immediately
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cachedResponse) => {
-        const fetchPromise = fetch(request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const responseClone = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(request, responseClone);
-              });
-            }
-            return networkResponse;
-          })
-          .catch(() => cachedResponse);
-
-        return cachedResponse || fetchPromise;
-      })
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(request, responseClone);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }

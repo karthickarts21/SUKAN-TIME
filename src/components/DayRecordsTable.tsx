@@ -3,14 +3,13 @@ import { DayRecord, MonthData, SalarySettings, TimeEntry } from '../types';
 import { calculateEarlyIncentive, calculateTotalDuration, formatSignedOtMinutes, formatTotalMinutes, isLateArrivalAfter940 } from '../utils/timeCalculator';
 import { getDaysInMonth, getYearFromDate, isPastOrToday, isSunday } from '../utils/dateUtils';
 import { createEmptyTimeEntry, MONTHS } from '../utils/storage';
-import { calculateWeeklyWorkingHours, parseDutyHoursToMinutes } from '../utils/salaryCalculator';
+import { calculateMonthlySalary, calculateWeeklyWorkingHours, parseDutyHoursToMinutes } from '../utils/salaryCalculator';
 import {
   Clock,
   FileSpreadsheet,
   FileText,
   List,
   Trash2,
-  Upload,
 } from 'lucide-react';
 
 interface DayRecordsTableProps {
@@ -42,7 +41,6 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
   manualHalfDays = [],
   dailyDutyHours = '08:30',
   onDeleteDayRecord,
-  onLoadDayRecordToSheet,
 }) => {
   const weeklySummaries = calculateWeeklyWorkingHours(selectedMonth, monthData, settings);
   const activeWeeks = weeklySummaries.filter((w) => w.workedMinutes > 0);
@@ -67,7 +65,33 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
     otPay: number;
     earlyInc: number;
     totalEarnings: number;
+    isHalfDay?: boolean;
+    isOffDay?: boolean;
   } | null>(null);
+
+  const formatRupee = (val: number): string => {
+    const rounded = Number((val || 0).toFixed(2));
+    return rounded.toLocaleString('en-IN', {
+      minimumFractionDigits: rounded % 1 !== 0 ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+  };
+
+  const renderStackedDuration = (formatted: string, suffix?: string) => {
+    const match = formatted.trim().match(/^([+-]?\d+\s*H)\s+(\d+\s*M)$/i);
+    if (!match) return <span>{formatted}</span>;
+    return (
+      <span className="inline-flex flex-col items-center leading-[1.15]">
+        <span>{match[1]}</span>
+        <span>{match[2]}</span>
+        {suffix && (
+          <span className="text-[8px] font-sans font-semibold text-slate-400 mt-0.5">
+            {suffix}
+          </span>
+        )}
+      </span>
+    );
+  };
 
   // Build the list of records: Worked/logged entries + ALL Sundays & manual holidays for the selected month
   const allRecordsMap: Record<number, DayRecord> = {};
@@ -146,29 +170,59 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
     return computed.hasEntries ? computed.amount : (entry.earlyIncentive || 0);
   };
 
-  const totalDaysInMonth = getDaysInMonth(selectedMonth, currentYear);
-  const perDaySalary = settings.basicSalary > 0 && totalDaysInMonth > 0 ? settings.basicSalary / totalDaysInMonth : 0;
-  const perMinuteRate = dutyMins > 0 ? (perDaySalary / dutyMins) * (settings.overtimeMultiplier || 1) : 0;
+  const salaryCalc = calculateMonthlySalary(selectedMonth, monthData, settings);
+  const workingDays = salaryCalc.workingDays;
+  const perDaySalary = salaryCalc.perDaySalary;
+  const multiplier = settings.overtimeMultiplier && settings.overtimeMultiplier > 0 ? settings.overtimeMultiplier : 1;
+  const perMinuteRate = salaryCalc.perHourRate > 0 ? (salaryCalc.perHourRate / 60) * multiplier : 0;
 
-  const getDayEarnings = (entry: DayRecord, isSaved: boolean, isHalf: boolean, isSun: boolean, isManualHol: boolean, isManualLev: boolean): number => {
+  const getDayEarningsBreakdown = (
+    entry: DayRecord,
+    isSaved: boolean,
+    isHalf: boolean,
+    isSun: boolean,
+    isManualHol: boolean,
+    isManualLev: boolean
+  ) => {
     const isOffDay = isSun || isManualHol;
     const totals = isSaved && entry.sections ? calculateTotalDuration(entry.sections) : { totalMinutes: 0 };
+    const hasAnyTime =
+      isSaved &&
+      entry.sections &&
+      entry.sections.some(
+        (s) =>
+          typeof s.startTime === 'string' &&
+          s.startTime.trim() !== '' &&
+          typeof s.endTime === 'string' &&
+          s.endTime.trim() !== ''
+      );
+
     if (isOffDay) {
-      return (isSun && isSaved && totals.totalMinutes > 0) ? perDaySalary : 0;
+      const baseAmt = isSaved && (hasAnyTime || totals.totalMinutes > 0) ? perDaySalary : 0;
+      return { baseAmt, otPay: 0, earlyInc: 0, totalEarnings: baseAmt };
     }
-    if (isManualLev) return 0;
+    if (isManualLev || !isSaved) {
+      return { baseAmt: 0, otPay: 0, earlyInc: 0, totalEarnings: 0 };
+    }
+
     const earlyInc = getEffectiveEarlyInc(entry, isHalf);
     if (isHalf) {
+      const baseAmt = Number((perDaySalary / 2).toFixed(2));
       const otMins = totals.totalMinutes > halfDutyMinsThreshold ? totals.totalMinutes - halfDutyMinsThreshold : 0;
-      const otPay = otMins * perMinuteRate;
-      return Math.max(0, (perDaySalary / 2) + otPay + earlyInc);
+      const otPay = Number((otMins * perMinuteRate).toFixed(2));
+      const totalEarnings = Number(Math.max(0, baseAmt + otPay + earlyInc).toFixed(2));
+      return { baseAmt, otPay, earlyInc, totalEarnings };
     }
-    if (isSaved && totals.totalMinutes > 0) {
+
+    if (totals.totalMinutes > 0) {
+      const baseAmt = perDaySalary;
       const otMins = totals.totalMinutes >= dutyMins ? totals.totalMinutes - dutyMins : 0;
-      const otPay = otMins * perMinuteRate;
-      return Math.max(0, perDaySalary + otPay + earlyInc);
+      const otPay = Number((otMins * perMinuteRate).toFixed(2));
+      const totalEarnings = Number(Math.max(0, baseAmt + otPay + earlyInc).toFixed(2));
+      return { baseAmt, otPay, earlyInc, totalEarnings };
     }
-    return 0;
+
+    return { baseAmt: 0, otPay: 0, earlyInc: 0, totalEarnings: 0 };
   };
 
   const grandTotalEarlyIncentive = (Object.values(dailyEntries) as DayRecord[]).reduce(
@@ -382,17 +436,8 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onLoadDayRecordToSheet(entry)}
-                        className="px-2 py-0.5 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-lg text-[10px] font-semibold transition-colors border border-slate-200 hover:border-indigo-200 flex items-center gap-1 cursor-pointer shadow-2xs whitespace-nowrap"
-                        title="Load record into salary calculator"
-                      >
-                        <Upload className="w-2.5 h-2.5" />
-                        <span>Load</span>
-                      </button>
-                      {isSaved && (
+                    {isSaved && (
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -405,8 +450,8 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                         >
                           <Trash2 className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* DURATIONS SUMMARY */}
@@ -414,7 +459,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                     <div className="flex items-center gap-1">
                       <span className="text-[10px] font-medium text-slate-500">Total:</span>
                       <span
-                        className={`font-mono font-bold tabular-nums text-[11px] ${
+                        className={`font-mono font-bold tabular-nums text-[11px] whitespace-nowrap ${
                           isHalfDay ? 'text-orange-900 font-extrabold' : 'text-slate-900'
                         }`}
                       >
@@ -422,16 +467,16 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                       </span>
                     </div>
 
-                    {/* OT COLUMN DISPLAY WITH CLEAR SIGNED SHORTAGE OR OVERTIME */}
+                    {/* OT COLUMN DISPLAY WITH SAME XX H YY M FORMAT AS TOTAL */}
                     <div className="flex items-center gap-1">
                       <span className="text-[10px] font-medium text-slate-500">OT:</span>
-                      {isSaved ? (
+                      {isSaved && !isSun && !isManualHol && !isManualLev ? (
                         <span
-                          className={`font-mono font-bold tabular-nums text-[11px] px-1.5 py-0.2 rounded-md ${
+                          className={`font-mono font-bold tabular-nums text-[11px] whitespace-nowrap ${
                             otMins < 0
-                              ? 'text-rose-700 bg-rose-50 border border-rose-200'
+                              ? 'text-rose-700'
                               : otMins > 0
-                              ? 'text-emerald-700 bg-emerald-50 border border-emerald-200'
+                              ? 'text-emerald-700'
                               : 'text-slate-600'
                           }`}
                         >
@@ -460,14 +505,8 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                     })()}
 
                     {isSaved && (() => {
-                      const earnings = getDayEarnings(entry, isSaved, isHalfDay, isSun, isManualHol, isManualLev);
-                      if (earnings <= 0) return null;
-                      const isOffDay = isSun || isManualHol;
-                      const totals = calculateTotalDuration(entry.sections);
-                      const baseAmt = isOffDay ? (isSun && totals.totalMinutes > 0 ? perDaySalary : 0) : (isHalfDay ? perDaySalary / 2 : perDaySalary);
-                      const otMins = isOffDay ? 0 : (isHalfDay ? (totals.totalMinutes > halfDutyMinsThreshold ? totals.totalMinutes - halfDutyMinsThreshold : 0) : (totals.totalMinutes >= dutyMins ? totals.totalMinutes - dutyMins : 0));
-                      const otPay = otMins * perMinuteRate;
-                      const earlyInc = getEffectiveEarlyInc(entry, isHalfDay);
+                      const breakdown = getDayEarningsBreakdown(entry, isSaved, isHalfDay, isSun, isManualHol, isManualLev);
+                      if (breakdown.totalEarnings <= 0) return null;
 
                       return (
                         <button
@@ -475,17 +514,19 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                           onClick={() => setEarningsModalData({
                             dayNumber: entry.dayNumber,
                             dateStr: dateDisplay,
-                            baseAmt,
-                            otPay,
-                            earlyInc,
-                            totalEarnings: earnings,
+                            baseAmt: breakdown.baseAmt,
+                            otPay: breakdown.otPay,
+                            earlyInc: breakdown.earlyInc,
+                            totalEarnings: breakdown.totalEarnings,
+                            isHalfDay,
+                            isOffDay: isSun || isManualHol,
                           })}
                           className="flex items-center gap-1 bg-indigo-50/80 hover:bg-indigo-100 px-2 py-0.5 rounded-lg border border-indigo-200/85 transition-colors cursor-pointer"
                           title="Click for earnings breakdown"
                         >
                           <span className="text-[10px] font-medium text-indigo-700">Earn:</span>
                           <span className="font-mono font-bold tabular-nums text-[11px] text-indigo-900">
-                            ₹{Math.round(earnings).toLocaleString()}
+                            ₹{formatRupee(breakdown.totalEarnings)}
                           </span>
                         </button>
                       );
@@ -516,16 +557,16 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
           </div>
         ) : (
           /* SPREADSHEET TABLE VIEW */
-          <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white">
+          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/90 text-slate-500 font-semibold border-b border-slate-200/80 uppercase tracking-wider text-[9px] sm:text-[10px]">
-                  <th className="px-2.5 py-2 font-bold text-slate-700">Date</th>
-                  <th className="px-1.5 sm:px-2 py-2 text-center font-bold text-slate-800">Total</th>
-                  <th className="px-1.5 sm:px-2 py-2 text-center font-bold text-emerald-700">OT</th>
+                  <th className="px-1.5 sm:px-2.5 py-2 font-bold text-slate-700">Date</th>
+                  <th className="px-1 sm:px-2 py-2 text-center font-bold text-slate-800">Total</th>
+                  <th className="px-1 sm:px-2 py-2 text-center font-bold text-emerald-700">OT</th>
                   <th className="px-1 sm:px-1.5 py-2 text-center font-bold text-slate-600">Inc</th>
-                  <th className="px-1.5 sm:px-2 py-2 text-center font-bold text-indigo-700">Earnings</th>
-                  <th className="px-1.5 sm:px-2 py-2 text-center text-slate-500">Action</th>
+                  <th className="px-1 sm:px-2 py-2 text-center font-bold text-indigo-700">Earnings</th>
+                  <th className="px-1 sm:px-2 py-2 text-center text-slate-500">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -577,10 +618,10 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                           : 'hover:bg-slate-50/80'
                       }`}
                     >
-                      <td className="px-2.5 py-2 whitespace-nowrap text-[11px]">
+                      <td className="px-1.5 sm:px-2.5 py-2 whitespace-nowrap text-[10px] sm:text-[11px]">
                         <div className="flex flex-col items-start leading-tight">
                           <span
-                            className={`font-mono text-[11px] font-bold ${
+                            className={`font-mono text-[10px] sm:text-[11px] font-bold ${
                               isSundayWorked
                                 ? 'text-emerald-700'
                                 : isSun
@@ -597,7 +638,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                             {dateDisplay}
                           </span>
                           {(isManualLev || isManualHol || isHalfDay || isLate) && !isSun && (
-                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            <div className="flex flex-wrap items-center gap-0.5 sm:gap-1 mt-0.5">
                               {isManualLev && (
                                 <span className="px-1 py-0.2 rounded text-[7px] font-bold bg-rose-100 text-rose-800 border border-rose-200 uppercase">
                                   Leave
@@ -622,12 +663,17 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className={`px-1.5 sm:px-2 py-2 text-center font-mono font-bold tabular-nums text-[11px] ${
+                      <td className={`px-1 sm:px-2 py-2 text-center font-mono font-bold tabular-nums text-[10px] sm:text-[11px] whitespace-nowrap ${
                         isHalfDay ? 'text-orange-900 font-extrabold' : 'text-slate-900'
                       }`}>
-                        {isSaved ? (isSun || isManualHol ? `${entry.totalDuration} (Ref)` : entry.totalDuration) : '-'}
+                        {isSaved
+                          ? renderStackedDuration(
+                              entry.totalDuration,
+                              isSun || isManualHol ? '(Ref)' : undefined
+                            )
+                          : '-'}
                       </td>
-                      <td className="px-1.5 sm:px-2 py-2 text-center font-mono font-bold tabular-nums text-[11px]">
+                      <td className="px-1 sm:px-2 py-2 text-center font-mono font-bold tabular-nums text-[10px] sm:text-[11px] whitespace-nowrap">
                         {isSaved && !isSun && !isManualHol && !isManualLev ? (
                           <span
                             className={`font-bold ${
@@ -638,13 +684,13 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                                 : 'text-slate-500'
                             }`}
                           >
-                            {otFormatted}
+                            {renderStackedDuration(otFormatted)}
                           </span>
                         ) : (
                           <span className="text-slate-300">-</span>
                         )}
                       </td>
-                      <td className="px-1 sm:px-1.5 py-2 text-center font-mono font-bold tabular-nums text-[10px]">
+                      <td className="px-1 sm:px-1.5 py-2 text-center font-mono font-bold tabular-nums text-[10px] whitespace-nowrap">
                         {isSaved && (() => {
                           const effectiveEarlyInc = getEffectiveEarlyInc(entry, isHalfDay);
                           if (effectiveEarlyInc !== 0) {
@@ -664,61 +710,53 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                           return <span className="text-slate-300">-</span>;
                         })()}
                       </td>
-                      <td className="px-1.5 sm:px-2 py-2 text-center font-mono font-bold tabular-nums text-[10px]">
-                        {isSaved ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const isOffDay = isSun || isManualHol;
-                              const totals = calculateTotalDuration(entry.sections);
-                              const baseAmt = isOffDay ? (isSun && totals.totalMinutes > 0 ? perDaySalary : 0) : (isHalfDay ? perDaySalary / 2 : perDaySalary);
-                              const otMins = isOffDay ? 0 : (isHalfDay ? (totals.totalMinutes > halfDutyMinsThreshold ? totals.totalMinutes - halfDutyMinsThreshold : 0) : (totals.totalMinutes >= dutyMins ? totals.totalMinutes - dutyMins : 0));
-                              const otPay = otMins * perMinuteRate;
-                              const earlyInc = getEffectiveEarlyInc(entry, isHalfDay);
-                              const earnings = getDayEarnings(entry, isSaved, isHalfDay, isSun, isManualHol, isManualLev);
-                              setEarningsModalData({
-                                dayNumber: entry.dayNumber,
-                                dateStr: dateDisplay,
-                                baseAmt,
-                                otPay,
-                                earlyInc,
-                                totalEarnings: earnings,
-                              });
-                            }}
-                            className="px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors cursor-pointer"
-                            title="Click for earnings breakdown"
-                          >
-                            ₹{Math.round(getDayEarnings(entry, isSaved, isHalfDay, isSun, isManualHol, isManualLev)).toLocaleString()}
-                          </button>
-                        ) : (
+                      <td className="px-1 sm:px-2 py-2 text-center font-mono font-bold tabular-nums text-[10px] whitespace-nowrap">
+                        {isSaved ? (() => {
+                          const breakdown = getDayEarningsBreakdown(entry, isSaved, isHalfDay, isSun, isManualHol, isManualLev);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEarningsModalData({
+                                  dayNumber: entry.dayNumber,
+                                  dateStr: dateDisplay,
+                                  baseAmt: breakdown.baseAmt,
+                                  otPay: breakdown.otPay,
+                                  earlyInc: breakdown.earlyInc,
+                                  totalEarnings: breakdown.totalEarnings,
+                                  isHalfDay,
+                                  isOffDay: isSun || isManualHol,
+                                });
+                              }}
+                              className="px-1.5 sm:px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors cursor-pointer"
+                              title="Click for earnings breakdown"
+                            >
+                              ₹{formatRupee(breakdown.totalEarnings)}
+                            </button>
+                          );
+                        })() : (
                           <span className="text-slate-300">-</span>
                         )}
                       </td>
-                      <td className="px-1.5 sm:px-2 py-2 text-center whitespace-nowrap">
-                        <div className="inline-flex items-center gap-0.5 sm:gap-1">
-                          <button
-                            type="button"
-                            onClick={() => onLoadDayRecordToSheet(entry)}
-                            className="p-1 text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
-                            title="Load record into editor"
-                          >
-                            <Upload className="w-3 h-3" />
-                          </button>
-                          {isSaved && (
+                      <td className="px-1 sm:px-2 py-2 text-center whitespace-nowrap">
+                        {isSaved ? (
+                          <div className="inline-flex items-center gap-0.5 sm:gap-1">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onDeleteDayRecord(Number(entry.dayNumber));
                               }}
-                              className="p-1.5 sm:p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:bg-rose-100 rounded-lg cursor-pointer transition-colors"
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:bg-rose-100 rounded-lg cursor-pointer transition-colors"
                               title="Delete record"
                               aria-label={`Delete record for day ${entry.dayNumber}`}
                             >
                               <Trash2 className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        ) : (
+                          <span className="text-slate-300">-</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -834,7 +872,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                             : 'text-slate-400'
                         }`}
                       >
-                        {week.netOtMinutes === 0 ? '00:00' : week.netOtFormatted}
+                        {week.netOtMinutes === 0 ? '00 H 00 M' : week.netOtFormatted}
                       </span>
                     </div>
 
@@ -904,22 +942,29 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
             </div>
             <div className="space-y-2.5 font-mono text-xs">
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-600 font-sans">Basic Salary Earnings:</span>
-                <span className="font-bold text-slate-900">₹{Math.round(earningsModalData.baseAmt).toLocaleString()}</span>
+                <div>
+                  <span className="text-slate-600 font-sans block">Basic Salary Earnings:</span>
+                  <span className="text-[10px] text-slate-400 font-sans">
+                    {earningsModalData.isHalfDay
+                      ? `Half Day (₹${formatRupee(perDaySalary)} ÷ 2)`
+                      : `₹${salaryCalc.basicSalary.toLocaleString('en-IN')} ÷ ${workingDays} working days`}
+                  </span>
+                </div>
+                <span className="font-bold text-slate-900">₹{formatRupee(earningsModalData.baseAmt)}</span>
               </div>
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
                 <span className="text-slate-600 font-sans">Overtime (OT) Earnings:</span>
-                <span className="font-bold text-emerald-700">+₹{Math.round(earningsModalData.otPay).toLocaleString()}</span>
+                <span className="font-bold text-emerald-700">+₹{formatRupee(earningsModalData.otPay)}</span>
               </div>
               <div className="flex items-center justify-between py-1 border-b border-slate-100">
                 <span className="text-slate-600 font-sans">Early / Late Incentive:</span>
                 <span className={`font-bold ${earningsModalData.earlyInc >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                  {earningsModalData.earlyInc >= 0 ? `+₹${earningsModalData.earlyInc}` : `-₹${Math.abs(earningsModalData.earlyInc)}`}
+                  {earningsModalData.earlyInc >= 0 ? `+₹${formatRupee(earningsModalData.earlyInc)}` : `-₹${formatRupee(Math.abs(earningsModalData.earlyInc))}`}
                 </span>
               </div>
               <div className="flex items-center justify-between pt-2 border-t-2 border-slate-200 text-sm font-bold">
                 <span className="text-slate-900 font-sans">Total Day Earnings:</span>
-                <span className="text-indigo-700">₹{Math.round(earningsModalData.totalEarnings).toLocaleString()}</span>
+                <span className="text-indigo-700">₹{formatRupee(earningsModalData.totalEarnings)}</span>
               </div>
             </div>
             <button

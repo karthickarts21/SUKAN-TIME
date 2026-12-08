@@ -15,6 +15,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then((reg) => {
+        reg.update().catch(() => {});
         // Successful registration
         if (reg.installing) {
           console.log('[BroTime PWA] Service worker installing');

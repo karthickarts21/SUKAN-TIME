@@ -199,6 +199,7 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
                       </span>
                       <input
                         type="number"
+                        inputMode="decimal"
                         placeholder={salaryCalc.autoEarlyIncentive.toString()}
                         value={salaryData.earlyIncentiveManual ?? ''}
                         onChange={(e) => handleFieldChange('earlyIncentiveManual', e.target.value)}
@@ -237,6 +238,7 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
                   <div className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-xl border border-slate-200/90">
                     <input
                       type="number"
+                      inputMode="numeric"
                       min="0"
                       max="9999"
                       placeholder="0"
@@ -545,6 +547,7 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
                     </span>
                     <input
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       placeholder={salaryCalc.defaultAdvance.toString()}
                       value={salaryData.advance ?? ''}
@@ -612,6 +615,7 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
                     </span>
                     <input
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       placeholder={salaryCalc.defaultOtherDeduction.toString()}
                       value={salaryData.otherDeduction ?? ''}
