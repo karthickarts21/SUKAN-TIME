@@ -278,10 +278,18 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
                 </div>
                 <div className="flex items-center justify-between pt-1.5">
                   <span className="text-slate-700">
-                    Leave + Holiday Incentive{salaryCalc.totalLeaveHolidayDays ? ` (${salaryCalc.totalLeaveHolidayDays}d × ₹${salaryCalc.perDaySalary})` : ''}
+                    Leave Incentive{salaryCalc.leaveBonusDays ? ` (${salaryCalc.leaveBonusDays}d × ₹${salaryCalc.perDaySalary})` : ''}
                   </span>
                   <span className="font-mono font-bold text-emerald-700 tabular-nums">
                     ₹{salaryCalc.leaveIncentive.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between pt-1.5">
+                  <span className="text-slate-700">
+                    Holiday Incentive{salaryCalc.holidayWorkedDays ? ` (${salaryCalc.holidayWorkedDays}d × ₹${salaryCalc.perDaySalary})` : ''}
+                  </span>
+                  <span className="font-mono font-bold text-emerald-700 tabular-nums">
+                    ₹{(salaryCalc.holidayWorkedSalary || 0).toLocaleString()}
                   </span>
                 </div>
                 <div className="flex items-center justify-between pt-1.5">

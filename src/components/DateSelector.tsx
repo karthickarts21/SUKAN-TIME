@@ -452,9 +452,6 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
           const colorClasses = (() => {
             if (isSelected) {
               if (isSun) {
-                if (isSundayWorked) {
-                  return 'bg-emerald-600 text-white shadow-sm';
-                }
                 return 'bg-sky-600 text-white shadow-sm';
               }
               if (isManualHol) return 'bg-amber-600 text-white shadow-sm';
@@ -467,7 +464,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
 
             if (isSun) {
               if (isSundayWorked) {
-                return 'bg-emerald-50 text-emerald-950 border-2 border-emerald-500 hover:bg-emerald-100 shadow-2xs font-bold';
+                return 'bg-sky-50/90 text-sky-900 border border-sky-200 hover:bg-sky-100 hover:text-sky-950 font-bold';
               }
               return 'bg-sky-50/80 text-sky-800 border border-sky-200 hover:bg-sky-100 hover:text-sky-950';
             }
@@ -527,9 +524,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                   isSelected
                     ? 'text-white/90'
                     : isSun
-                    ? isSundayWorked
-                      ? 'text-emerald-800 font-bold'
-                      : 'text-sky-700 font-bold'
+                    ? 'text-sky-700 font-bold'
                     : 'text-slate-500'
                 }`}
               >
@@ -542,8 +537,6 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                   className={`sm:hidden text-[8px] leading-tight font-sans font-bold uppercase tracking-tighter ${
                     isSelected
                       ? 'text-white/90'
-                      : isSundayWorked
-                      ? 'text-emerald-800 font-bold'
                       : 'text-sky-700'
                   }`}
                 >

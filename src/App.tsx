@@ -1875,11 +1875,7 @@ export default function App() {
                     {/* HOLIDAY & LEAVE STATUS BELOW DAILY WORK SESSIONS TEXT */}
                     {isCurrentSunday && (
                       <div className="mt-1">
-                        <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${
-                          hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber]
-                            ? 'text-emerald-800 bg-emerald-50/90 border-emerald-200/90'
-                            : 'text-sky-800 bg-sky-50/90 border-sky-200/90'
-                        }`}>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-lg border text-sky-800 bg-sky-50/90 border-sky-200/90">
                           Sunday — Holiday {hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber] ? '· Worked (1 Day Bonus)' : '· Weekly Off'}
                         </span>
                       </div>

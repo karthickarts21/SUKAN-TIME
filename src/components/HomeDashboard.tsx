@@ -288,9 +288,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     {
       label: 'Sun / Holiday',
       value: `${salaryCalc.holidayWorkedDays || 0}`,
-      sub: 'Worked bonus days',
-      tone: (salaryCalc.holidayWorkedDays || 0) > 0 ? 'text-emerald-700' : 'text-sky-700',
-      iconTone: (salaryCalc.holidayWorkedDays || 0) > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-sky-50 text-sky-600',
+      sub: (salaryCalc.holidayWorkedSalary || 0) > 0 ? `+₹${(salaryCalc.holidayWorkedSalary || 0).toLocaleString()} pay` : 'Worked bonus days',
+      tone: 'text-sky-700',
+      iconTone: 'bg-sky-50 text-sky-600',
       icon: Sun,
     },
     {

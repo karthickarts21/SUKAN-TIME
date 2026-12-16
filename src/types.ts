@@ -105,6 +105,7 @@ export interface MonthSalaryCalculation {
   autoBillCount: number;
   isBillIncentiveAuto: boolean;
   leaveIncentive: number;
+  holidayIncentive?: number;
   leaveHolidayIncentive?: number;
   leaveBonusDays?: number;
   deductedLeaveDays?: number;

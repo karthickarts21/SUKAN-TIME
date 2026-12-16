@@ -100,7 +100,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
       totalOtIncentive += c.otIncentive;
       totalEarlyIncentive += c.earlyIncentive;
       totalBillIncentive += c.billIncentive;
-      totalLeaveIncentive += c.leaveIncentive;
+      totalLeaveIncentive += c.leaveIncentive + (c.holidayWorkedSalary || 0);
       totalPresentDays += c.presentDays;
       totalLeaveDays += c.leaveDays;
       totalHalfDays += c.halfDaysCount;
@@ -213,10 +213,18 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
         higherIsBetter: true,
       },
       {
-        label: 'Leave + Holiday Incentive',
+        label: 'Leave Incentive',
         valA: `₹${calcA.leaveIncentive.toLocaleString()}`,
         valB: `₹${calcB.leaveIncentive.toLocaleString()}`,
         diff: calcB.leaveIncentive - calcA.leaveIncentive,
+        format: 'currency' as const,
+        higherIsBetter: true,
+      },
+      {
+        label: 'Holiday Incentive',
+        valA: `₹${(calcA.holidayWorkedSalary || 0).toLocaleString()}`,
+        valB: `₹${(calcB.holidayWorkedSalary || 0).toLocaleString()}`,
+        diff: (calcB.holidayWorkedSalary || 0) - (calcA.holidayWorkedSalary || 0),
         format: 'currency' as const,
         higherIsBetter: true,
       },

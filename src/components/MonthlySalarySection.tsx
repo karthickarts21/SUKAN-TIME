@@ -275,13 +275,13 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
                 </div>
               </div>
 
-              {/* 4. Leave + Holiday Incentive */}
+              {/* 4. Leave Incentive (Month End Only) */}
               <div className="flex items-center justify-between py-0.5 gap-2">
                 <div className="min-w-0">
-                  <span className="font-semibold text-slate-800 block">Leave + Holiday Incentive</span>
+                  <span className="font-semibold text-slate-800 block">Leave Incentive</span>
                   <span className="text-[10px] text-slate-400 block break-words leading-snug">
                     {isMonthCompleted
-                      ? `Bonus (${salaryCalc.leaveBonusDays || 0}d) + Sunday/Holiday (${salaryCalc.holidayWorkedDays || 0}d) = ${salaryCalc.totalLeaveHolidayDays || 0}d`
+                      ? `${salaryCalc.leaveBonusDays || 0}d Bonus (${salaryCalc.leaveDays} leave${salaryCalc.leaveDays === 1 ? '' : 's'})`
                       : `Calculates at month end (Day ${salaryCalc.totalDays})`}
                   </span>
                 </div>
@@ -291,6 +291,25 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
                   }`}
                 >
                   ₹{salaryCalc.leaveIncentive.toLocaleString()}
+                </span>
+              </div>
+
+              {/* 5. Holiday Incentive (Immediate on Time Update) */}
+              <div className="flex items-center justify-between py-0.5 gap-2">
+                <div className="min-w-0">
+                  <span className="font-semibold text-slate-800 block">Holiday Incentive</span>
+                  <span className="text-[10px] text-slate-400 block break-words leading-snug">
+                    {(salaryCalc.holidayWorkedDays || 0) > 0
+                      ? `${salaryCalc.holidayWorkedDays} Sun/Holiday worked × ₹${salaryCalc.perDaySalary}`
+                      : 'Sunday / Holiday worked (+1d/day)'}
+                  </span>
+                </div>
+                <span
+                  className={`font-mono font-bold tabular-nums shrink-0 ${
+                    (salaryCalc.holidayWorkedSalary || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'
+                  }`}
+                >
+                  ₹{(salaryCalc.holidayWorkedSalary || 0).toLocaleString()}
                 </span>
               </div>
 
@@ -407,31 +426,44 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
               </div>
 
               <div className="flex items-center justify-between py-0.5 gap-2">
-                <span className="text-slate-600 shrink-0">Incentive Calculation</span>
+                <span className="text-slate-600 shrink-0">Leave Incentive</span>
                 <span
                   className={`font-mono font-bold text-[11px] tabular-nums text-right break-words leading-snug ${
                     isMonthCompleted ? 'text-emerald-700' : 'text-amber-700'
                   }`}
                 >
                   {isMonthCompleted
-                    ? `${salaryCalc.leaveBonusDays || 0}d (Bonus) + ${salaryCalc.holidayWorkedDays || 0}d (Holiday) = ${salaryCalc.totalLeaveHolidayDays || 0} Days`
-                    : `Calculates on Day ${salaryCalc.totalDays} end`}
+                    ? `${salaryCalc.leaveBonusDays || 0}d × ₹${salaryCalc.perDaySalary} = ₹${salaryCalc.leaveIncentive.toLocaleString()}`
+                    : `Month end (Day ${salaryCalc.totalDays})`}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between py-0.5 gap-2">
+                <span className="text-slate-600 shrink-0">Holiday Incentive</span>
+                <span
+                  className={`font-mono font-bold text-[11px] tabular-nums text-right break-words leading-snug ${
+                    (salaryCalc.holidayWorkedSalary || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'
+                  }`}
+                >
+                  {(salaryCalc.holidayWorkedDays || 0) > 0
+                    ? `${salaryCalc.holidayWorkedDays}d × ₹${salaryCalc.perDaySalary} = ₹${(salaryCalc.holidayWorkedSalary || 0).toLocaleString()}`
+                    : '₹0'}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* LEAVE INCENTIVE AMOUNT FOOTER */}
+          {/* LEAVE & HOLIDAY INCENTIVE AMOUNT FOOTER */}
           <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Amount
+              Total Incentive
             </span>
             <span
               className={`font-mono font-extrabold text-sm sm:text-base tabular-nums ${
-                salaryCalc.leaveIncentive > 0 ? 'text-emerald-700' : 'text-slate-400'
+                (salaryCalc.leaveIncentive + (salaryCalc.holidayWorkedSalary || 0)) > 0 ? 'text-emerald-700' : 'text-slate-400'
               }`}
             >
-              ₹{salaryCalc.leaveIncentive.toLocaleString()}
+              ₹{(salaryCalc.leaveIncentive + (salaryCalc.holidayWorkedSalary || 0)).toLocaleString()}
             </span>
           </div>
         </div>

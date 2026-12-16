@@ -277,7 +277,8 @@ export function generateSalarySlipDoc(
     ['Basic Salary (Earned)', `Rs. ${salaryCalc.earnedBasicSalary.toLocaleString()}`],
     ['Early Arrival Incentive', `Rs. ${salaryCalc.earlyIncentive.toLocaleString()}`],
     [`Bill Incentive (${salaryCalc.autoBillCount} bills @ Rs. 30)`, `Rs. ${salaryCalc.billIncentive.toLocaleString()}`],
-    [`Leave + Holiday Incentive (${salaryCalc.totalLeaveHolidayDays || 0} days)`, `Rs. ${salaryCalc.leaveIncentive.toLocaleString()}`],
+    [`Leave Incentive (${salaryCalc.leaveBonusDays || 0} days)`, `Rs. ${salaryCalc.leaveIncentive.toLocaleString()}`],
+    [`Holiday Incentive (${salaryCalc.holidayWorkedDays || 0} days)`, `Rs. ${(salaryCalc.holidayWorkedSalary || 0).toLocaleString()}`],
     [
       (salaryCalc.totalShortageMinutes || 0) > 0
         ? `Overtime (OT) Incentive (Net ${salaryCalc.netPayableOtFormatted})`

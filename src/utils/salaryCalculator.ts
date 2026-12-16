@@ -342,6 +342,7 @@ export function calculateMonthlySalary(
       autoBillCount: 0,
       isBillIncentiveAuto: false,
       leaveIncentive: 0,
+      holidayIncentive: 0,
       leaveHolidayIncentive: 0,
       leaveBonusDays: 0,
       deductedLeaveDays: 0,
@@ -462,23 +463,24 @@ export function calculateMonthlySalary(
   // - Combined with any explicitly marked manual leaves
   const leaveDays = Math.max(manualUnpaidLeavesCount, unenteredWorkingDaysCount);
 
-  // Business Rule: Tiered Leave + Holiday Incentive in EARNINGS
+  // Business Rule: Separate Leave Incentive & Holiday Incentive in EARNINGS
   // Requirement:
-  // - Leave Incentive amount is calculated into Net Salary ONLY at the end of the month (isMonthCompleted)
-  // - Holiday added is an off day like Sunday (NEVER counted as Leave)
+  // - Leave Incentive calculates ONLY at the end of the month (isMonthCompleted)
+  // - Holiday Incentive (Sunday / Marked Holiday worked) calculates IMMEDIATELY as soon as time is updated
   // - Leave 0 => 2 Days Salary Bonus, Leave 1 => 1 Day Salary Bonus, Leave >= 2 => 0 Bonus
-  // - Plus: Extra days worked on Sunday or Marked Holiday (holidayWorkedDays adds +1 day per worked off-day)
   const rawLeaveBonusDays = leaveDays === 0 ? 2 : leaveDays === 1 ? 1 : 0;
   const leaveBonusDays = isMonthCompleted ? rawLeaveBonusDays : 0;
-  const totalLeaveHolidayDays = isMonthCompleted ? leaveBonusDays + holidayWorkedDays : 0;
-  const leaveHolidayIncentive = isMonthCompleted
-    ? Number((totalLeaveHolidayDays * perDaySalary).toFixed(2))
+  const leaveIncentive = isMonthCompleted
+    ? Number((leaveBonusDays * perDaySalary).toFixed(2))
     : 0;
-  const leaveIncentive = leaveHolidayIncentive;
-  const isLeaveIncentiveEligible = isMonthCompleted && (leaveDays <= 1 || holidayWorkedDays > 0);
 
-  // Holiday Worked Salary is now grouped directly in Leave + Holiday Incentive
+  // Holiday Incentive: Immediate calculation (+1 day salary per worked Sunday or Marked Holiday)
   const holidayWorkedSalary = Number((holidayWorkedDays * perDaySalary).toFixed(2));
+  const holidayIncentive = holidayWorkedSalary;
+
+  const totalLeaveHolidayDays = leaveBonusDays + holidayWorkedDays;
+  const leaveHolidayIncentive = Number((leaveIncentive + holidayWorkedSalary).toFixed(2));
+  const isLeaveIncentiveEligible = isMonthCompleted && leaveDays <= 1;
 
   // Early Incentive
   const isEarlyIncentiveManual = monthObj.salaryData?.earlyIncentiveManual !== undefined;
@@ -520,7 +522,7 @@ export function calculateMonthlySalary(
 
   // Total Earnings
   const totalEarnings = Number(
-    (earnedBasicSalary + earlyIncentive + billIncentive + leaveHolidayIncentive + otIncentive).toFixed(2)
+    (earnedBasicSalary + earlyIncentive + billIncentive + leaveIncentive + holidayWorkedSalary + otIncentive).toFixed(2)
   );
 
   // Requirement: "DEDUCTIONS" la PF, ESI settings la mattum thaa edit panra mari venum
@@ -644,6 +646,7 @@ export function calculateMonthlySalary(
     autoBillCount,
     isBillIncentiveAuto: false,
     leaveIncentive,
+    holidayIncentive,
     leaveHolidayIncentive,
     leaveBonusDays,
     deductedLeaveDays,

@@ -371,9 +371,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                 <div
                   key={entry.dayNumber}
                   className={`p-3 border rounded-2xl transition-all ${
-                    isSundayWorked
-                      ? 'bg-emerald-50/50 hover:bg-emerald-50/80 border-emerald-200/80'
-                      : isSun
+                    isSun
                       ? 'bg-sky-50/50 hover:bg-sky-50/80 border-sky-200/80'
                       : isManualHol
                       ? 'bg-amber-50/40 hover:bg-amber-50/70 border-amber-200/80'
@@ -388,9 +386,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                     <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                       <span
                         className={`font-mono text-xs font-bold ${
-                          isSundayWorked
-                            ? 'text-emerald-700'
-                            : isSun
+                          isSun
                             ? 'text-sky-700'
                             : isManualHol
                             ? 'text-amber-700'
@@ -404,13 +400,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                         {dateDisplay}
                       </span>
                       {isSun && (
-                        <span
-                          className={`px-1.5 py-0.2 rounded-md text-[8px] font-bold border uppercase ${
-                            isSundayWorked
-                              ? 'bg-emerald-100/80 text-emerald-800 border-emerald-200'
-                              : 'bg-sky-100/80 text-sky-800 border-sky-200'
-                          }`}
-                        >
+                        <span className="px-1.5 py-0.2 rounded-md text-[8px] font-bold border uppercase bg-sky-100/80 text-sky-800 border-sky-200">
                           Sun
                         </span>
                       )}
@@ -605,9 +595,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                     <tr
                       key={entry.dayNumber}
                       className={`transition-colors ${
-                        isSundayWorked
-                          ? 'bg-emerald-50/45 hover:bg-emerald-50/75'
-                          : isSun
+                        isSun
                           ? 'bg-sky-50/45 hover:bg-sky-50/75'
                           : isManualHol
                           ? 'bg-amber-50/35 hover:bg-amber-50/65'
@@ -622,9 +610,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                         <div className="flex flex-col items-start leading-tight">
                           <span
                             className={`font-mono text-[10px] sm:text-[11px] font-bold ${
-                              isSundayWorked
-                                ? 'text-emerald-700'
-                                : isSun
+                              isSun
                                 ? 'text-sky-700'
                                 : isManualHol
                                 ? 'text-amber-700'
