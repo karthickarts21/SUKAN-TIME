@@ -52,7 +52,7 @@ const CATEGORY_META: Record<
   site: {
     label: 'Site / Material',
     icon: Wrench,
-    tone: 'bg-indigo-50 text-indigo-700 border-indigo-200/70',
+    tone: 'bg-slate-100 text-[#090D16] border-slate-200',
   },
   other: {
     label: 'Other Claim',
@@ -279,7 +279,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
               Notes &amp; Expense Claim
             </h2>
             <p className="text-xs text-slate-500 leading-snug break-words mt-0.5">
@@ -295,7 +295,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
             onClick={() => setSubTab('expenses')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               subTab === 'expenses'
-                ? 'bg-white text-indigo-700 shadow-2xs'
+                ? 'bg-white text-[#090D16] shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -307,7 +307,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
             onClick={() => setSubTab('notes')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               subTab === 'notes'
-                ? 'bg-white text-indigo-700 shadow-2xs'
+                ? 'bg-white text-[#090D16] shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -347,7 +347,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                 {scope === 'month' ? `${formatMonthTitle(selectedMonth)} Total` : 'All Months Total'}
               </span>
               <div>
-                <div className="font-mono font-extrabold text-lg sm:text-xl text-slate-900 tabular-nums">
+                <div className="font-extrabold text-lg sm:text-xl text-slate-900 tabular-nums">
                   ₹{summary.total.toLocaleString()}
                 </div>
                 <span className="text-[11px] text-slate-400">
@@ -360,7 +360,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
               <span className="text-xs font-semibold text-slate-500">Pending Claim</span>
               <div>
                 <div
-                  className={`font-mono font-extrabold text-lg sm:text-xl tabular-nums ${
+                  className={`font-extrabold text-lg sm:text-xl tabular-nums ${
                     summary.pending > 0 ? 'text-amber-700' : 'text-emerald-700'
                   }`}
                 >
@@ -375,7 +375,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
             <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
               <span className="text-xs font-semibold text-slate-500">Claimed</span>
               <div>
-                <div className="font-mono font-extrabold text-lg sm:text-xl text-emerald-700 tabular-nums">
+                <div className="font-extrabold text-lg sm:text-xl text-emerald-700 tabular-nums">
                   ₹{summary.claimed.toLocaleString()}
                 </div>
                 <span className="text-[11px] text-slate-400">Reimbursed amount</span>
@@ -385,7 +385,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
             <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
               <span className="text-xs font-semibold text-slate-500">Petrol &amp; Travel</span>
               <div>
-                <div className="font-mono font-extrabold text-lg sm:text-xl text-indigo-700 tabular-nums">
+                <div className="font-extrabold text-lg sm:text-xl text-[#090D16] tabular-nums">
                   ₹{summary.petrolTravel.toLocaleString()}
                 </div>
                 <span className="text-[11px] text-slate-400">Fuel + conveyance</span>
@@ -402,7 +402,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                   onClick={() => setScope('month')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     scope === 'month'
-                      ? 'bg-white text-indigo-700 shadow-2xs'
+                      ? 'bg-white text-[#090D16] shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -413,7 +413,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                   onClick={() => setScope('all')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     scope === 'all'
-                      ? 'bg-white text-indigo-700 shadow-2xs'
+                      ? 'bg-white text-[#090D16] shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -429,7 +429,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                     onClick={() => setStatusFilter(st)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition-colors cursor-pointer whitespace-nowrap ${
                       statusFilter === st
-                        ? 'bg-white text-indigo-700 shadow-2xs'
+                        ? 'bg-white text-[#090D16] shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -455,7 +455,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                   setIsAdding((prev) => !prev);
                   setFormError('');
                 }}
-                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="px-3.5 py-2 rounded-xl sb-btn-primary text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 {isAdding ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                 <span>{isAdding ? 'Close' : 'Add Expense'}</span>
@@ -467,9 +467,9 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
           {isAdding && (
             <form
               onSubmit={handleAddExpense}
-              className="bg-white border border-indigo-200 rounded-2xl p-3.5 flex flex-col gap-3"
+              className="bg-white border border-slate-200 rounded-2xl p-3.5 flex flex-col gap-3"
             >
-              <h3 className="font-display text-sm font-bold text-slate-900 pb-2 border-b border-slate-100">
+              <h3 className="text-sm font-bold text-slate-900 pb-2 border-b border-slate-100">
                 Log New Petrol / Work Expense
               </h3>
 
@@ -486,7 +486,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                       onClick={() => setCategory(catKey)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          ? 'bg-[#090D16] text-white border-[#090D16]'
                           : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                       }`}
                     >
@@ -509,7 +509,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="e.g. 250"
-                    className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono text-xs font-bold text-slate-900 tabular-nums outline-none"
+                    className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-bold text-slate-900 tabular-nums outline-none"
                   />
                 </div>
 
@@ -520,7 +520,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Client Site Petrol"
-                    className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl text-xs text-slate-900 outline-none"
+                    className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs text-slate-900 outline-none"
                   />
                 </div>
 
@@ -530,7 +530,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono text-xs font-semibold text-slate-900 outline-none"
+                    className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-semibold text-slate-900 outline-none"
                   />
                 </div>
               </div>
@@ -545,7 +545,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="e.g. 42 km round trip, cash paid"
-                    className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl text-xs text-slate-900 outline-none"
+                    className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs text-slate-900 outline-none"
                   />
                 </div>
 
@@ -559,7 +559,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                    className="px-4 py-2 rounded-xl sb-btn-primary text-xs font-bold cursor-pointer"
                   >
                     Save Expense
                   </button>
@@ -577,7 +577,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                 <Fuel className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-display text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900">
                   No Expenses Logged Yet
                 </h3>
                 <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto leading-relaxed">
@@ -587,7 +587,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
               <button
                 type="button"
                 onClick={() => setIsAdding(true)}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-xl sb-btn-primary text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Log First Expense</span>
@@ -618,7 +618,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                         <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
                           <span>{meta.label}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums">{formatDateShort(item.date)}</span>
+                          <span className="tabular-nums">{formatDateShort(item.date)}</span>
                           <span aria-hidden="true">·</span>
                           <span
                             className={`font-semibold ${
@@ -637,7 +637,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-11 sm:pl-0">
-                      <span className="font-mono font-extrabold text-sm sm:text-base text-slate-900 tabular-nums">
+                      <span className="font-extrabold text-sm sm:text-base text-slate-900 tabular-nums">
                         ₹{item.amount.toLocaleString()}
                       </span>
 
@@ -647,7 +647,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                         className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                           item.isClaimed
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-700'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-[#090D16]'
                         }`}
                       >
                         {item.isClaimed ? 'Claimed' : 'Mark Claimed'}
@@ -701,8 +701,8 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <StickyNote className="w-4 h-4 text-indigo-600 shrink-0" />
-                <h3 className="font-display text-sm font-bold text-slate-900">
+                <StickyNote className="w-4 h-4 text-emerald-600 shrink-0" />
+                <h3 className="text-sm font-bold text-slate-900">
                   Add or Edit Shift Note ({formatMonthTitle(selectedMonth)})
                 </h3>
               </div>
@@ -715,7 +715,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                   id="note-day-select"
                   value={noteDay}
                   onChange={(e) => handleNoteDayChange(parseInt(e.target.value, 10))}
-                  className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs font-bold text-slate-900 outline-none cursor-pointer"
+                  className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none cursor-pointer"
                 >
                   {Array.from({ length: totalDaysInMonth }, (_, i) => i + 1).map((d) => (
                     <option key={d} value={d}>
@@ -732,11 +732,11 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
                 placeholder="e.g. Site visit at Anna Nagar, delivered 12 bills, extra OT approved"
-                className="flex-1 px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl text-xs text-slate-900 outline-none"
+                className="flex-1 px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs text-slate-900 outline-none"
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                className="px-4 py-2 rounded-xl sb-btn-primary text-xs font-bold transition-colors cursor-pointer shrink-0"
               >
                 Save Note
               </button>
@@ -747,7 +747,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
           {monthNotesList.length === 0 ? (
             <section className="bg-white border border-slate-200/85 rounded-2xl p-8 text-center flex flex-col items-center gap-2">
               <StickyNote className="w-8 h-8 text-slate-300" />
-              <h3 className="font-display text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900">
                 No Shift Notes in {formatMonthTitle(selectedMonth)}
               </h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
@@ -762,7 +762,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                   className="p-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-700">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#090D16]">
                       <Calendar className="w-3.5 h-3.5 shrink-0" />
                       <span>
                         {formatMonthTitle(selectedMonth)} {String(entry.dayNum).padStart(2, '0')}, {year}
@@ -784,7 +784,7 @@ export const ExpenseNotesTracker: React.FC<ExpenseNotesTrackerProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenDayInAttendance(entry.dayNum)}
-                      className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#090D16] border border-slate-200 text-xs font-semibold cursor-pointer"
                     >
                       Open Day
                     </button>

@@ -211,17 +211,52 @@ export interface EarlyIncentiveResult {
   hasEntries: boolean;
 }
 
+export interface EarlyIncentiveRuleOptions {
+  earlyStartCutoff?: string; // 24h "HH:MM", default "09:30"
+  earlyEndCutoff?: string;   // 24h "HH:MM", default "18:30"
+  earlyBonusAmount?: number; // default 150
+  latePenaltyAmount?: number;// default 150
+}
+
+function parseCutoffToMinutes(hhmm: string | undefined, fallbackMinutes: number): number {
+  if (!hhmm || typeof hhmm !== 'string') return fallbackMinutes;
+  const parts = hhmm.trim().split(':');
+  if (parts.length !== 2) return fallbackMinutes;
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return fallbackMinutes;
+  return h * 60 + m;
+}
+
+function formatMinutesAs12h(totalMins: number): string {
+  const h24 = Math.floor(totalMins / 60) % 24;
+  const mins = totalMins % 60;
+  const period: Period = h24 >= 12 ? 'PM' : 'AM';
+  let h12 = h24 % 12;
+  if (h12 === 0) h12 = 12;
+  return `${h12}:${pad2(mins)} ${period}`;
+}
+
 /**
- * Calculates Early Incentive:
- * 1. Start <= 9:30 AM and End >= 6:30 PM -> +150
- * 2. Start >= 9:31 AM and End >= 6:30 PM -> -150
- * 3. Start <= 9:30 AM and End < 6:30 PM -> -150
- * 4. Start >= 9:31 AM and End < 6:30 PM -> -300
+ * Calculates Early Incentive using configurable rules (defaults: 9:30 AM, 6:30 PM, +150, -150).
  */
 export function calculateEarlyIncentive(
   sections: TimeEntry[],
-  dutyMinutes: number = 510
+  dutyMinutes: number = 510,
+  rules?: EarlyIncentiveRuleOptions
 ): EarlyIncentiveResult {
+  const startCutoff = parseCutoffToMinutes(rules?.earlyStartCutoff, 570); // 9:30 AM
+  const endCutoff = parseCutoffToMinutes(rules?.earlyEndCutoff, 1110);    // 6:30 PM
+  const bonusAmt =
+    typeof rules?.earlyBonusAmount === 'number' && !isNaN(rules.earlyBonusAmount) && rules.earlyBonusAmount >= 0
+      ? Math.round(rules.earlyBonusAmount)
+      : 150;
+  const penaltyAmt =
+    typeof rules?.latePenaltyAmount === 'number' && !isNaN(rules.latePenaltyAmount) && rules.latePenaltyAmount >= 0
+      ? Math.round(rules.latePenaltyAmount)
+      : 150;
+  const startLabel = formatMinutesAs12h(startCutoff);
+  const endLabel = formatMinutesAs12h(endCutoff);
   let firstStartMinutes: number | null = null;
   let latestEndMinutes: number | null = null;
   let hasEntries = false;
@@ -260,99 +295,75 @@ export function calculateEarlyIncentive(
 
   if (isHalfDay) {
     return {
-      amount: -150,
-      formatted: '-150',
-      reason: 'Half Day shift (-150)',
+      amount: -penaltyAmt,
+      formatted: penaltyAmt > 0 ? `-${penaltyAmt}` : '0',
+      reason: `Half Day shift (-${penaltyAmt})`,
       hasEntries: true,
     };
   }
 
-  // 9:30 AM = 570 mins (or 9:30 PM / 1290 mins)
-  const isStartBy930 = firstStartMinutes <= 570 || firstStartMinutes === 1290;
-  // 9:31 AM - 9:40 AM (571 to 580 mins)
-  const isStartBetween931And940 = firstStartMinutes > 570 && firstStartMinutes <= 580;
-  // After 9:40 AM (> 580 mins)
-  const isStartAfter940 = firstStartMinutes > 580 && firstStartMinutes !== 1290;
-  const isStartAfter930 = !isStartBy930;
+  const isStartOnTime = firstStartMinutes <= startCutoff || firstStartMinutes === startCutoff + 720;
+  const isStartAfterCutoff = !isStartOnTime;
 
-  // 6:30 PM = 18:30 = 1110 mins
-  const isEndAtOrAfter630 = latestEndMinutes !== null && latestEndMinutes >= 1110;
-  const isEndBefore630 = latestEndMinutes !== null && latestEndMinutes < 1110;
+  const isEndOnTime = latestEndMinutes !== null && latestEndMinutes >= endCutoff;
+  const isEndBeforeCutoff = latestEndMinutes !== null && latestEndMinutes < endCutoff;
 
-  // 1. 9.30 am vanthuttu, 6.30 pm kku mela iruntha -> +150
-  if (isStartBy930 && isEndAtOrAfter630) {
+  // 1. On-time start & stayed until end cutoff -> +bonusAmt
+  if (isStartOnTime && isEndOnTime) {
     return {
-      amount: 150,
-      formatted: '+150',
-      reason: 'Reported by 9:30 AM & worked until 6:30 PM (+150)',
+      amount: bonusAmt,
+      formatted: bonusAmt > 0 ? `+${bonusAmt}` : '0',
+      reason: `Reported by ${startLabel} & worked until ${endLabel} (+${bonusAmt})`,
       hasEntries: true,
     };
   }
 
-  // 2. 9.40 am kku mela vanthu, 6.30 pm kku mela iruntha -> -150
-  if (isStartAfter940 && isEndAtOrAfter630) {
+  // 2. Late arrival & stayed until end cutoff -> -penaltyAmt
+  if (isStartAfterCutoff && isEndOnTime) {
     return {
-      amount: -150,
-      formatted: '-150',
-      reason: 'Late arrival after 9:40 AM (-150)',
+      amount: -penaltyAmt,
+      formatted: penaltyAmt > 0 ? `-${penaltyAmt}` : '0',
+      reason: `Late arrival after ${startLabel} (-${penaltyAmt})`,
       hasEntries: true,
     };
   }
 
-  // 3. 9.31 am to 9.40 am vanthu, 6.30 pm kku mela iruntha -> -150
-  if (isStartBetween931And940 && isEndAtOrAfter630) {
+  // 3. On-time start & left before end cutoff -> -penaltyAmt
+  if (isStartOnTime && isEndBeforeCutoff) {
     return {
-      amount: -150,
-      formatted: '-150',
-      reason: 'Late arrival (9:31–9:40 AM) & worked until 6:30 PM (-150)',
+      amount: -penaltyAmt,
+      formatted: penaltyAmt > 0 ? `-${penaltyAmt}` : '0',
+      reason: `Shift ended before ${endLabel} (-${penaltyAmt})`,
       hasEntries: true,
     };
   }
 
-  // 4. 9.30 am kku vanthuttu 6.30 pm munnadiye time iruntha -> -150
-  if (isStartBy930 && isEndBefore630) {
+  // 4. Late arrival & left before end cutoff -> -(penaltyAmt * 2)
+  if (isStartAfterCutoff && isEndBeforeCutoff) {
+    const doublePenalty = penaltyAmt * 2;
     return {
-      amount: -150,
-      formatted: '-150',
-      reason: 'Shift ended before 6:30 PM (-150)',
-      hasEntries: true,
-    };
-  }
-
-  // 5. 9.30 am kku mela 6.30 pm kkum ulla time iruntha -> -300
-  if (isStartAfter930 && isEndBefore630) {
-    return {
-      amount: -300,
-      formatted: '-300',
-      reason: 'Late arrival after 9:30 AM & left before 6:30 PM (-300)',
+      amount: -doublePenalty,
+      formatted: doublePenalty > 0 ? `-${doublePenalty}` : '0',
+      reason: `Late arrival after ${startLabel} & left before ${endLabel} (-${doublePenalty})`,
       hasEntries: true,
     };
   }
 
   // Only start time entered so far:
-  if (isStartBy930 && latestEndMinutes === null) {
+  if (isStartOnTime && latestEndMinutes === null) {
     return {
-      amount: 150,
-      formatted: '+150',
-      reason: 'Started by 9:30 AM (+150 pending end time)',
+      amount: bonusAmt,
+      formatted: bonusAmt > 0 ? `+${bonusAmt}` : '0',
+      reason: `Started by ${startLabel} (+${bonusAmt} pending end time)`,
       hasEntries: true,
     };
   }
 
-  if (isStartBetween931And940 && latestEndMinutes === null) {
+  if (isStartAfterCutoff && latestEndMinutes === null) {
     return {
-      amount: -150,
-      formatted: '-150',
-      reason: 'Started between 9:31–9:40 AM (-150)',
-      hasEntries: true,
-    };
-  }
-
-  if (isStartAfter940 && latestEndMinutes === null) {
-    return {
-      amount: -150,
-      formatted: '-150',
-      reason: 'Started after 9:40 AM (-150)',
+      amount: -penaltyAmt,
+      formatted: penaltyAmt > 0 ? `-${penaltyAmt}` : '0',
+      reason: `Started after ${startLabel} (-${penaltyAmt})`,
       hasEntries: true,
     };
   }
@@ -366,11 +377,12 @@ export function calculateEarlyIncentive(
 }
 
 /**
- * Calculates Bill Incentive: billCount * 30
+ * Calculates Bill Incentive: billCount * billRate (default 30)
  */
-export function calculateBillIncentive(billCount: number): number {
+export function calculateBillIncentive(billCount: number, billRate: number = 30): number {
   if (isNaN(billCount) || billCount <= 0) return 0;
-  return Math.round(billCount * 30);
+  const rate = isNaN(billRate) || billRate < 0 ? 30 : billRate;
+  return Math.round(billCount * rate);
 }
 
 /**

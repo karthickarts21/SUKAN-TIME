@@ -1,11 +1,4 @@
 import React from 'react';
-import {
-  BarChart3,
-  Clock,
-  Home,
-  User,
-  Wallet,
-} from 'lucide-react';
 import { MobileTab } from './MobileBottomNav';
 
 interface HeaderProps {
@@ -21,103 +14,103 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   selectedMonth,
   selectedYear,
-  hasSavedData,
   activeTab = 'home',
   subViewOrigin = 'home',
   onChangeTab,
 }) => {
-  const showSavedStatus = hasSavedData && activeTab === 'attendance';
+  const formattedMonth =
+    selectedMonth.charAt(0).toUpperCase() + selectedMonth.slice(1).toLowerCase();
+
+  const isProfileSubView =
+    subViewOrigin === 'profile' &&
+    (activeTab === 'salary' ||
+      activeTab === 'loans' ||
+      activeTab === 'yearly' ||
+      activeTab === 'planner' ||
+      activeTab === 'expenses');
+
+  const navItems: { id: MobileTab; label: string; isActive: boolean }[] = [
+    { id: 'home', label: 'Home', isActive: activeTab === 'home' },
+    {
+      id: 'attendance',
+      label: 'Attendance',
+      isActive: activeTab === 'attendance' || activeTab === 'monthLog',
+    },
+    {
+      id: 'salary',
+      label: 'Salary',
+      isActive:
+        !isProfileSubView &&
+        (activeTab === 'salary' ||
+          activeTab === 'loans' ||
+          activeTab === 'planner' ||
+          activeTab === 'expenses'),
+    },
+    {
+      id: 'yearly',
+      label: 'Yearly',
+      isActive: !isProfileSubView && activeTab === 'yearly',
+    },
+    {
+      id: 'profile',
+      label: 'Profile',
+      isActive: activeTab === 'profile' || isProfileSubView,
+    },
+  ];
 
   return (
-    <header className="w-full pb-3 border-b border-slate-200/80">
-      <div className="flex items-center justify-between gap-2.5 w-full">
-        {/* BRANDING */}
-        <div className="flex items-center gap-2.5 min-w-0">
+    <header className="w-full pb-3.5 border-b border-slate-200/80">
+      <div className="flex items-center justify-between gap-6 w-full">
+        {/* Zone 1: Crisp single-line brand */}
+        <div className="flex items-center gap-2.5 shrink-0">
           <img
             src="/logo.png"
-            alt="SalaryBro Logo"
-            className="w-8 h-8 object-contain shrink-0 bg-transparent border-0 shadow-none outline-none"
+            alt="SalaryBro"
+            className="w-7 h-7 object-contain shrink-0"
           />
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-none whitespace-nowrap">
-              SalaryBro
-            </h1>
-          </div>
+          <span className="text-[18px] font-extrabold tracking-tight text-[#090D16] leading-none whitespace-nowrap">
+            SalaryBro
+          </span>
         </div>
 
-        {/* CENTER (DESKTOP xl+): PRIMARY NAVIGATION */}
+        {/* Zone 2: Clean typographic desktop navigation */}
         {onChangeTab && (
           <nav
-            className="hidden xl:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1"
+            className="hidden xl:flex items-center gap-6"
             aria-label="Primary Navigation"
           >
-            {(() => {
-              const isProfileSubView =
-                subViewOrigin === 'profile' &&
-                (activeTab === 'salary' ||
-                  activeTab === 'loans' ||
-                  activeTab === 'yearly' ||
-                  activeTab === 'planner' ||
-                  activeTab === 'expenses');
-              return [
-                { id: 'home' as MobileTab, label: 'Home', icon: Home, isActive: activeTab === 'home' },
-                {
-                  id: 'attendance' as MobileTab,
-                  label: 'Attendance',
-                  icon: Clock,
-                  isActive: activeTab === 'attendance' || activeTab === 'monthLog',
-                },
-                {
-                  id: 'salary' as MobileTab,
-                  label: 'Salary',
-                  icon: Wallet,
-                  isActive:
-                    !isProfileSubView &&
-                    (activeTab === 'salary' ||
-                      activeTab === 'loans' ||
-                      activeTab === 'planner' ||
-                      activeTab === 'expenses'),
-                },
-                {
-                  id: 'yearly' as MobileTab,
-                  label: 'Yearly',
-                  icon: BarChart3,
-                  isActive: !isProfileSubView && activeTab === 'yearly',
-                },
-                {
-                  id: 'profile' as MobileTab,
-                  label: 'Profile',
-                  icon: User,
-                  isActive: activeTab === 'profile' || isProfileSubView,
-                },
-              ];
-            })().map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onChangeTab(item.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                    item.isActive
-                      ? 'bg-white text-indigo-700 shadow-2xs ring-1 ring-slate-200/70'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onChangeTab(item.id)}
+                className={`relative py-1.5 text-[13px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  item.isActive
+                    ? 'font-bold text-[#090D16]'
+                    : 'font-medium text-slate-500 hover:text-[#090D16]'
+                }`}
+              >
+                {item.label}
+                {item.isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 -bottom-[15px] h-[2px] rounded-full bg-emerald-600"
+                  />
+                )}
+              </button>
+            ))}
           </nav>
         )}
 
-        {/* RIGHT ZONE: LIVE MONTH STATUS BADGE */}
-        <div className="flex items-center gap-2 ml-auto">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-slate-50 to-indigo-50/50 border border-slate-200/90 text-xs font-mono font-semibold text-slate-800 shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="capitalize">{selectedMonth} {selectedYear}</span>
-          </div>
+        {/* Zone 3: Period label with live green blinking indicator */}
+        <div className="ml-auto inline-flex items-center gap-2 text-[13px] font-semibold text-slate-600 tabular-nums whitespace-nowrap shrink-0">
+          <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+          </span>
+          <span>
+            {formattedMonth} {selectedYear}
+          </span>
         </div>
       </div>
     </header>

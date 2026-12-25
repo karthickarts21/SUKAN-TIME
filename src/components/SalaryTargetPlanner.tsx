@@ -10,7 +10,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { MonthData, MonthSalaryData, SalarySettings } from '../types';
-import { calculateMonthlySalary, getDayOfWeekIndex } from '../utils/salaryCalculator';
+import { calculateMonthlySalary, getBillRate, getDayOfWeekIndex } from '../utils/salaryCalculator';
 import { formatTotalMinutes } from '../utils/timeCalculator';
 import { getDaysInMonth, getMonthIndex, getYearFromDate } from '../utils/dateUtils';
 
@@ -39,6 +39,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
     () => calculateMonthlySalary(selectedMonth, monthData, settings),
     [selectedMonth, monthData, settings]
   );
+  const billRate = getBillRate(settings);
 
   const savedTarget = monthData.salaryData?.targetSalary;
   const suggestedDefaultTarget =
@@ -136,8 +137,8 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
       ? Math.ceil(otMinutesNeeded / remainingWorkingDays)
       : 0;
 
-  // Pure Bills path (₹30 per bill)
-  const billsNeeded = gapAmount > 0 ? Math.ceil(gapAmount / 30) : 0;
+  // Pure Bills path (configured billRate per bill)
+  const billsNeeded = gapAmount > 0 && billRate > 0 ? Math.ceil(gapAmount / billRate) : 0;
   const dailyBillsAvg =
     remainingWorkingDays > 0 && billsNeeded > 0
       ? Number((billsNeeded / remainingWorkingDays).toFixed(1))
@@ -147,7 +148,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
   const simOtHoursNum = Math.max(0, parseFloat(plannedOtHours) || 0);
   const simBillsNum = Math.max(0, parseInt(plannedBills, 10) || 0);
   const simExtraOtPay = Number((simOtHoursNum * effectiveOtHourlyRate).toFixed(2));
-  const simExtraBillsPay = simBillsNum * 30;
+  const simExtraBillsPay = simBillsNum * billRate;
   const simProjectedNet = Number((baselineForGoal + simExtraOtPay + simExtraBillsPay).toFixed(2));
   const simRemainingAfterPlan = Math.max(0, Number((targetAmount - simProjectedNet).toFixed(2)));
 
@@ -192,7 +193,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
               Monthly Target &amp; OT Planner
             </h2>
             <p className="text-xs text-slate-500 leading-snug break-words mt-0.5">
@@ -204,7 +205,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
         <button
           type="button"
           onClick={onOpenSettings}
-          className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-100 text-slate-700 hover:text-[#090D16] text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0"
         >
           <Sliders className="w-3.5 h-3.5" />
           <span>Pay Rules</span>
@@ -241,22 +242,22 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
         <section className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col justify-between gap-3 h-full">
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200/70 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-slate-100 text-emerald-600 border border-slate-200 flex items-center justify-center shrink-0">
                 <Target className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-display text-sm font-bold text-slate-900 leading-snug">
+                <h3 className="text-sm font-bold text-slate-900 leading-snug">
                   Set {formatMonthTitle(selectedMonth)} Target Salary
                 </h3>
                 <span className="text-xs text-slate-500 block">
-                  OT Rate: ₹{effectiveOtHourlyRate}/hr · Bill Rate: ₹30/bill
+                  OT Rate: ₹{effectiveOtHourlyRate}/hr · Bill Rate: ₹{billRate}/bill
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono font-bold text-slate-400 text-sm">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-sm">
                   ₹
                 </span>
                 <input
@@ -267,13 +268,13 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
                   value={targetInput}
                   onChange={(e) => setTargetInput(e.target.value)}
                   placeholder="35000"
-                  className="w-full pl-7 pr-3 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono font-extrabold text-base text-slate-900 tabular-nums outline-none"
+                  className="w-full pl-7 pr-3 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl font-extrabold text-base text-slate-900 tabular-nums outline-none"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleSaveTarget}
-                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                className="px-4 py-2.5 rounded-xl sb-btn-primary text-xs font-bold transition-colors cursor-pointer shrink-0"
               >
                 Save Goal
               </button>
@@ -287,9 +288,9 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
                   key={preset}
                   type="button"
                   onClick={() => setTargetInput(String(preset))}
-                  className={`px-2.5 py-1 rounded-lg font-mono text-xs font-semibold border transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     Number(targetInput) === preset
-                      ? 'bg-indigo-50 text-indigo-700 border-indigo-300'
+                      ? 'bg-slate-100 text-[#090D16] border-[#090D16]/40'
                       : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                   }`}
                 >
@@ -304,7 +305,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
               type="checkbox"
               checked={includeRemainingBasic}
               onChange={(e) => setIncludeRemainingBasic(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0"
+              className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-[#090D16] shrink-0"
             />
             <span className="leading-snug">
               Include projected Basic Salary for remaining {remainingWorkingDays} working day
@@ -314,13 +315,13 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
         </section>
 
         {/* GOAL PROGRESS CARD */}
-        <section className="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 border border-slate-800 rounded-2xl p-3.5 text-white flex flex-col justify-between gap-3 h-full">
+        <section className="sb-hero-obsidian rounded-2xl p-3.5 text-white flex flex-col justify-between gap-3 h-full">
           <div className="flex items-start justify-between gap-2">
             <div>
               <span className="text-xs font-semibold text-emerald-400 block">
                 {includeRemainingBasic ? 'Projected Month-End Net' : 'Current Earned Net'}
               </span>
-              <div className="font-mono font-black text-2xl sm:text-3xl text-white tabular-nums leading-tight mt-1">
+              <div className="font-black text-2xl sm:text-3xl text-white tabular-nums leading-tight mt-1">
                 ₹{baselineForGoal.toLocaleString()}
               </div>
               <span className="text-xs text-slate-300 block mt-0.5">
@@ -329,7 +330,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
             </div>
 
             <div className="text-right shrink-0">
-              <span className="font-mono font-extrabold text-xl text-emerald-400 tabular-nums">
+              <span className="font-extrabold text-xl text-emerald-400 tabular-nums">
                 {progressPct}%
               </span>
               <span className="block text-[11px] text-slate-300">
@@ -352,7 +353,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
                 width={progressPct}
                 height="4"
                 rx="2"
-                className={gapAmount <= 0 ? 'fill-emerald-400' : 'fill-indigo-400'}
+                className={gapAmount <= 0 ? 'fill-emerald-400' : 'fill-emerald-400'}
               />
             </svg>
           </div>
@@ -363,7 +364,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
                 {gapAmount > 0 ? 'Remaining Needed' : 'Above Target'}
               </span>
               <span
-                className={`font-mono font-extrabold text-sm sm:text-base tabular-nums mt-0.5 block ${
+                className={`font-extrabold text-sm sm:text-base tabular-nums mt-0.5 block ${
                   gapAmount > 0 ? 'text-amber-300' : 'text-emerald-400'
                 }`}
               >
@@ -374,7 +375,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
             </div>
             <div className="bg-white/5 border border-white/10 rounded-xl p-2.5">
               <span className="text-slate-300 block">Working Days Left</span>
-              <span className="font-mono font-extrabold text-sm sm:text-base text-sky-300 tabular-nums mt-0.5 block">
+              <span className="font-extrabold text-sm sm:text-base text-sky-300 tabular-nums mt-0.5 block">
                 {remainingWorkingDays} day{remainingWorkingDays === 1 ? '' : 's'}
               </span>
             </div>
@@ -387,11 +388,11 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
         {/* PATH 1: BY OVERTIME */}
         <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 h-full">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200/70 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-emerald-600 border border-slate-200 flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900">
                 Option 1: Overtime Hours Needed
               </h3>
               <span className="text-xs text-slate-500">
@@ -410,7 +411,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
             </p>
           ) : (
             <div className="space-y-1.5">
-              <div className="font-mono font-extrabold text-2xl text-indigo-700 tabular-nums">
+              <div className="font-extrabold text-2xl text-[#090D16] tabular-nums">
                 {formatTotalMinutes(otMinutesNeeded)}
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
@@ -429,11 +430,11 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
               <Receipt className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900">
                 Option 2: Bills Needed
               </h3>
               <span className="text-xs text-slate-500">
-                At ₹30 per bill incentive
+                At ₹{billRate} per bill incentive
               </span>
             </div>
           </div>
@@ -444,13 +445,13 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
             </p>
           ) : (
             <div className="space-y-1.5">
-              <div className="font-mono font-extrabold text-2xl text-emerald-700 tabular-nums">
+              <div className="font-extrabold text-2xl text-emerald-700 tabular-nums">
                 {billsNeeded.toLocaleString()} Bills
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
                 {remainingWorkingDays > 0
                   ? `About ${dailyBillsAvg} bills per working day across ${remainingWorkingDays} remaining day${remainingWorkingDays === 1 ? '' : 's'} (currently ${salaryCalc.billCount} logged).`
-                  : `Total extra bills needed to add ₹${(billsNeeded * 30).toLocaleString()}.`}
+                  : `Total extra bills needed to add ₹${(billsNeeded * billRate).toLocaleString()}.`}
               </p>
             </div>
           )}
@@ -460,9 +461,9 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
       {/* ROW 3: INTERACTIVE MIX SIMULATOR (OT + BILLS COMBINED) */}
       <section className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col gap-3">
         <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-          <Calculator className="w-4 h-4 text-indigo-600 shrink-0" />
+          <Calculator className="w-4 h-4 text-emerald-600 shrink-0" />
           <div>
-            <h3 className="font-display text-sm font-bold text-slate-900 leading-snug">
+            <h3 className="text-sm font-bold text-slate-900 leading-snug">
               Combined OT + Bills Simulator
             </h3>
             <p className="text-xs text-slate-500">
@@ -483,9 +484,9 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
               step="0.5"
               value={plannedOtHours}
               onChange={(e) => setPlannedOtHours(e.target.value)}
-              className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono text-sm font-bold text-slate-900 tabular-nums outline-none"
+              className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-sm font-bold text-slate-900 tabular-nums outline-none"
             />
-            <span className="text-[11px] font-mono text-indigo-700 tabular-nums">
+            <span className="text-[11px] text-[#090D16] tabular-nums">
               +₹{simExtraOtPay.toLocaleString()} OT pay
             </span>
           </div>
@@ -501,19 +502,19 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
               step="1"
               value={plannedBills}
               onChange={(e) => setPlannedBills(e.target.value)}
-              className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono text-sm font-bold text-slate-900 tabular-nums outline-none"
+              className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-sm font-bold text-slate-900 tabular-nums outline-none"
             />
-            <span className="text-[11px] font-mono text-emerald-700 tabular-nums">
+            <span className="text-[11px] text-emerald-700 tabular-nums">
               +₹{simExtraBillsPay.toLocaleString()} bill pay
             </span>
           </div>
 
           <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex flex-col justify-between">
             <span className="text-xs font-semibold text-slate-600 inline-flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+              <TrendingUp className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>Simulated Net Pay</span>
             </span>
-            <span className="font-mono font-extrabold text-lg text-slate-900 tabular-nums mt-0.5">
+            <span className="font-extrabold text-lg text-slate-900 tabular-nums mt-0.5">
               ₹{simProjectedNet.toLocaleString()}
             </span>
             <span

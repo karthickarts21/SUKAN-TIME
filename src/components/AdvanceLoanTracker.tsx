@@ -324,7 +324,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
               Advance &amp; Loan Tracker
             </h2>
             <p className="text-xs text-slate-500 leading-snug break-words">
@@ -339,7 +339,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
             setIsAdding((prev) => !prev);
             setFormError('');
           }}
-          className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+          className="px-3.5 py-2 rounded-xl sb-btn-primary text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
         >
           {isAdding ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
           <span>{isAdding ? 'Close Form' : 'Add Advance / Loan'}</span>
@@ -369,7 +369,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
         <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
           <span className="text-xs font-semibold text-slate-500">Total Taken</span>
           <div>
-            <div className="font-mono font-extrabold text-lg sm:text-xl text-slate-900 tabular-nums leading-tight">
+            <div className="font-extrabold text-lg sm:text-xl text-slate-900 tabular-nums leading-tight">
               ₹{summary.totalPrincipal.toLocaleString()}
             </div>
             <span className="text-[11px] text-slate-400">
@@ -381,7 +381,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
         <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
           <span className="text-xs font-semibold text-slate-500">Total Repaid</span>
           <div>
-            <div className="font-mono font-extrabold text-lg sm:text-xl text-emerald-700 tabular-nums leading-tight">
+            <div className="font-extrabold text-lg sm:text-xl text-emerald-700 tabular-nums leading-tight">
               ₹{summary.totalPaid.toLocaleString()}
             </div>
             <span className="text-[11px] text-slate-400">
@@ -394,7 +394,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
           <span className="text-xs font-semibold text-slate-500">Pending Balance</span>
           <div>
             <div
-              className={`font-mono font-extrabold text-lg sm:text-xl tabular-nums leading-tight ${
+              className={`font-extrabold text-lg sm:text-xl tabular-nums leading-tight ${
                 summary.totalPending > 0 ? 'text-rose-700' : 'text-emerald-700'
               }`}
             >
@@ -411,7 +411,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
             {formatMonthTitle(selectedMonth)} Salary Ded.
           </span>
           <div>
-            <div className="font-mono font-extrabold text-lg sm:text-xl text-indigo-700 tabular-nums leading-tight">
+            <div className="font-extrabold text-lg sm:text-xl text-[#090D16] tabular-nums leading-tight">
               ₹{salaryCalc.advance.toLocaleString()}
             </div>
             <span className="text-[11px] text-slate-400">
@@ -430,11 +430,11 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
               Planned deduction from active advances &amp; EMIs is{' '}
-              <span className="font-mono font-bold text-white tabular-nums">
+              <span className="font-bold text-white tabular-nums">
                 ₹{summary.monthlySuggestedDeduction.toLocaleString()}
               </span>
               . Currently in {formatMonthTitle(selectedMonth)} salary:{' '}
-              <span className="font-mono font-bold text-white tabular-nums">
+              <span className="font-bold text-white tabular-nums">
                 ₹{salaryCalc.advance.toLocaleString()}
               </span>
               .
@@ -465,10 +465,10 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
       {isAdding && (
         <form
           onSubmit={handleAddSubmit}
-          className="bg-white border border-indigo-200 rounded-2xl p-3.5 flex flex-col gap-3"
+          className="bg-white border border-slate-200 rounded-2xl p-3.5 flex flex-col gap-3"
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-            <h3 className="font-display text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-slate-900">
               New Advance or Loan Entry
             </h3>
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
@@ -477,7 +477,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                 onClick={() => setFormType('advance')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   formType === 'advance'
-                    ? 'bg-white text-indigo-700 shadow-2xs'
+                    ? 'bg-white text-[#090D16] shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -488,7 +488,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                 onClick={() => setFormType('loan')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   formType === 'loan'
-                    ? 'bg-white text-indigo-700 shadow-2xs'
+                    ? 'bg-white text-[#090D16] shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -505,7 +505,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
                 placeholder={formType === 'advance' ? 'e.g. Festival Advance' : 'e.g. Emergency Loan'}
-                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl text-xs font-medium text-slate-900 outline-none"
+                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-medium text-slate-900 outline-none"
               />
             </div>
 
@@ -520,7 +520,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                 value={formAmount}
                 onChange={(e) => setFormAmount(e.target.value)}
                 placeholder="e.g. 5000"
-                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono text-xs font-bold text-slate-900 tabular-nums outline-none"
+                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-bold text-slate-900 tabular-nums outline-none"
               />
             </div>
 
@@ -536,7 +536,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                 value={formEmi}
                 onChange={(e) => setFormEmi(e.target.value)}
                 placeholder={formType === 'loan' ? 'e.g. 2000 / month' : 'Full amount by default'}
-                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono text-xs font-bold text-slate-900 tabular-nums outline-none"
+                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-bold text-slate-900 tabular-nums outline-none"
               />
             </div>
 
@@ -546,7 +546,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                 type="date"
                 value={formDate}
                 onChange={(e) => setFormDate(e.target.value)}
-                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono text-xs font-semibold text-slate-900 outline-none"
+                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-semibold text-slate-900 outline-none"
               />
             </div>
           </div>
@@ -559,7 +559,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                 value={formNote}
                 onChange={(e) => setFormNote(e.target.value)}
                 placeholder="Given by office / cash / bank transfer reference"
-                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl text-xs text-slate-900 outline-none"
+                className="px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs text-slate-900 outline-none"
               />
             </div>
 
@@ -576,7 +576,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                className="px-4 py-2 rounded-xl sb-btn-primary text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
               >
                 Save Entry
               </button>
@@ -597,7 +597,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
               onClick={() => setFilter(tab.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 filter === tab.id
-                  ? 'bg-white text-indigo-700 shadow-2xs'
+                  ? 'bg-white text-[#090D16] shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -618,7 +618,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
             <HandCoins className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-display text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-slate-900">
               {items.length === 0 ? 'No Advances or Loans Tracked Yet' : 'No Matching Records'}
             </h3>
             <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
@@ -631,7 +631,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
             <button
               type="button"
               onClick={() => setIsAdding(true)}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl sb-btn-primary text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add First Advance or Loan</span>
@@ -663,7 +663,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                         item.type === 'loan'
-                          ? 'bg-indigo-50 text-indigo-600 border-indigo-200/70'
+                          ? 'bg-slate-100 text-emerald-600 border-slate-200'
                           : 'bg-amber-50 text-amber-700 border-amber-200/70'
                       }`}
                     >
@@ -674,7 +674,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-display text-sm font-bold text-slate-900 leading-snug break-words">
+                      <h3 className="text-sm font-bold text-slate-900 leading-snug break-words">
                         {item.title}
                       </h3>
                       <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
@@ -686,7 +686,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                         {item.monthlyEmi && item.monthlyEmi > 0 && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono tabular-nums">
+                            <span className="tabular-nums">
                               EMI ₹{item.monthlyEmi.toLocaleString()}/mo
                             </span>
                           </>
@@ -708,13 +708,13 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
 
                   {/* AMOUNTS RIGHT */}
                   <div className="flex items-center sm:flex-col sm:items-end justify-between gap-1 shrink-0">
-                    <div className="font-mono font-extrabold text-base sm:text-lg text-slate-900 tabular-nums leading-none">
+                    <div className="font-extrabold text-base sm:text-lg text-slate-900 tabular-nums leading-none">
                       ₹{remaining.toLocaleString()}
                       <span className="text-[11px] font-sans font-medium text-slate-400 ml-1">
                         left
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500 tabular-nums">
+                    <div className="text-[11px] text-slate-500 tabular-nums">
                       Paid ₹{paid.toLocaleString()} / ₹{item.principalAmount.toLocaleString()}
                     </div>
                   </div>
@@ -735,11 +735,11 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                         width={progressPct}
                         height="4"
                         rx="2"
-                        className={isSettled ? 'fill-emerald-500' : 'fill-indigo-600'}
+                        className={isSettled ? 'fill-emerald-500' : 'fill-[#090D16]'}
                       />
                     </svg>
                   </div>
-                  <span className="font-mono text-[11px] font-bold text-slate-600 tabular-nums shrink-0">
+                  <span className="text-[11px] font-bold text-slate-600 tabular-nums shrink-0">
                     {progressPct}%
                   </span>
                 </div>
@@ -754,7 +754,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                           onClick={() =>
                             isPaying ? setPayingItemId(null) : openRepaymentForm(item)
                           }
-                          className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                          className="px-3 py-1.5 rounded-xl sb-btn-primary text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                         >
                           {isPaying ? 'Cancel Payment' : 'Record Payment'}
                         </button>
@@ -829,7 +829,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                           step="any"
                           value={payAmount}
                           onChange={(e) => setPayAmount(e.target.value)}
-                          className="px-3 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono text-xs font-bold text-slate-900 tabular-nums outline-none"
+                          className="px-3 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-bold text-slate-900 tabular-nums outline-none"
                         />
                       </div>
 
@@ -839,7 +839,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                           type="date"
                           value={payDate}
                           onChange={(e) => setPayDate(e.target.value)}
-                          className="px-3 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl font-mono text-xs font-semibold text-slate-900 outline-none"
+                          className="px-3 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-semibold text-slate-900 outline-none"
                         />
                       </div>
 
@@ -852,7 +852,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                           value={payNote}
                           onChange={(e) => setPayNote(e.target.value)}
                           placeholder="e.g. Nov EMI"
-                          className="px-3 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl text-xs text-slate-900 outline-none"
+                          className="px-3 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs text-slate-900 outline-none"
                         />
                       </div>
                     </div>
@@ -863,7 +863,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                           type="checkbox"
                           checked={payDeductFromSalary}
                           onChange={(e) => setPayDeductFromSalary(e.target.checked)}
-                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                          className="rounded border-slate-300 text-emerald-600 focus:ring-[#090D16]"
                         />
                         <span>
                           Also add to {formatMonthTitle(selectedMonth)} Salary Advance deduction
@@ -897,7 +897,7 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                           >
                             <div className="min-w-0 flex items-center gap-2 flex-wrap">
                               <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span className="font-mono text-slate-700 tabular-nums">
+                              <span className="text-slate-700 tabular-nums">
                                 {formatDateShort(rep.date)}
                               </span>
                               <span className="text-slate-300" aria-hidden="true">·</span>
@@ -907,13 +907,13 @@ export const AdvanceLoanTracker: React.FC<AdvanceLoanTrackerProps> = ({
                               {rep.deductedFromSalary && (
                                 <>
                                   <span className="text-slate-300" aria-hidden="true">·</span>
-                                  <span className="text-indigo-600 font-medium">Salary Deducted</span>
+                                  <span className="text-emerald-600 font-medium">Salary Deducted</span>
                                 </>
                               )}
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
-                              <span className="font-mono font-bold text-emerald-700 tabular-nums">
+                              <span className="font-bold text-emerald-700 tabular-nums">
                                 -₹{rep.amount.toLocaleString()}
                               </span>
                               <button

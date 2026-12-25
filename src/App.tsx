@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { User, onAuthStateChanged } from 'firebase/auth';
+import { User, onAuthStateChanged, signOut } from 'firebase/auth';
 import {
   auth,
   testFirestoreConnection,
@@ -39,6 +39,7 @@ import { YearlyComparisonView } from './components/YearlyComparisonView';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { AdvanceLoanItem, AllMonthsData, DayRecord, ExpenseClaimItem, MonthData, MonthSalaryData, SalarySettings, TimeEntry } from './types';
 import {
+  buildFullBackupPayload,
   clearCurrentMonthData,
   createDefaultMonthData,
   createEmptyTimeEntry,
@@ -49,6 +50,7 @@ import {
   loadExpenseClaims,
   loadStorage,
   MONTHS,
+  parseFullBackupPayload,
   saveAdvanceLoans,
   saveExpenseClaims,
   saveStorage,
@@ -65,6 +67,8 @@ import {
 } from './utils/timeCalculator';
 import {
   DEFAULT_SALARY_SETTINGS,
+  getBillRate,
+  getEarlyIncentiveOptions,
   loadSalarySettings,
   parseDutyHoursToMinutes,
   saveSalarySettings,
@@ -78,9 +82,10 @@ import {
   playSoftReminderChime,
   requestBrowserNotificationPermission,
   saveReminderConfig,
+  stopReminderSound,
   triggerBrowserTimeNotification,
 } from './utils/reminder';
-import { BellRing, Palmtree, Plus, RotateCcw, StickyNote, UserX, X } from 'lucide-react';
+import { BellRing, Check, Copy, Palmtree, Plus, RotateCcw, StickyNote, UserX, X } from 'lucide-react';
 
 export default function App() {
   const [appState, setAppState] = useState(() => loadStorage());
@@ -125,6 +130,14 @@ export default function App() {
 
   // Salary Settings, Advances/Loans, Expenses, Menu & Daily Reminder state
   const [salarySettings, setSalarySettings] = useState<SalarySettings>(() => loadSalarySettings());
+  useEffect(() => {
+    const enabled = Boolean(salarySettings.isDarkMode);
+    document.documentElement.classList.toggle('dark', enabled);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', enabled ? '#06090F' : '#090D16');
+    }
+  }, [salarySettings.isDarkMode]);
   const [advanceLoans, setAdvanceLoans] = useState<AdvanceLoanItem[]>(() => loadAdvanceLoans());
   const [expenses, setExpenses] = useState<ExpenseClaimItem[]>(() => loadExpenseClaims());
   const [isSalaryModalOpen, setIsSalaryModalOpen] = useState<boolean>(false);
@@ -175,6 +188,115 @@ export default function App() {
     sections: [createEmptyTimeEntry(0), createEmptyTimeEntry(1), createEmptyTimeEntry(2), createEmptyTimeEntry(3)],
     dailyEntries: {},
   };
+
+  // Handle mobile hardware / browser back button so Back navigates inside the app
+  const navStateRef = React.useRef({
+    mobileTab,
+    subViewOrigin,
+    isConfirmOpen: confirmModal.isOpen,
+    isMenuOpen,
+    isAuthModalOpen,
+    isSalarySlipOpen,
+    isSalaryModalOpen,
+  });
+
+  useEffect(() => {
+    navStateRef.current = {
+      mobileTab,
+      subViewOrigin,
+      isConfirmOpen: confirmModal.isOpen,
+      isMenuOpen,
+      isAuthModalOpen,
+      isSalarySlipOpen,
+      isSalaryModalOpen,
+    };
+
+    const hasBackState =
+      confirmModal.isOpen ||
+      isMenuOpen ||
+      isAuthModalOpen ||
+      isSalarySlipOpen ||
+      isSalaryModalOpen ||
+      mobileTab !== 'home';
+
+    if (hasBackState && !window.history.state?.sbApp) {
+      window.history.pushState({ sbApp: true }, '');
+    }
+  }, [
+    mobileTab,
+    subViewOrigin,
+    confirmModal.isOpen,
+    isMenuOpen,
+    isAuthModalOpen,
+    isSalarySlipOpen,
+    isSalaryModalOpen,
+  ]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const s = navStateRef.current;
+      const isSubView =
+        s.mobileTab === 'salary' ||
+        s.mobileTab === 'loans' ||
+        s.mobileTab === 'yearly' ||
+        s.mobileTab === 'planner' ||
+        s.mobileTab === 'expenses';
+
+      if (s.isConfirmOpen) {
+        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        const stillCanGoBack =
+          s.isMenuOpen || s.isAuthModalOpen || s.isSalarySlipOpen || s.isSalaryModalOpen || s.mobileTab !== 'home';
+        if (stillCanGoBack) window.history.pushState({ sbApp: true }, '');
+        return;
+      }
+
+      if (s.isMenuOpen) {
+        setIsMenuOpen(false);
+        const stillCanGoBack =
+          s.isAuthModalOpen || s.isSalarySlipOpen || s.isSalaryModalOpen || s.mobileTab !== 'home';
+        if (stillCanGoBack) window.history.pushState({ sbApp: true }, '');
+        return;
+      }
+
+      if (s.isAuthModalOpen) {
+        setIsAuthModalOpen(false);
+        const stillCanGoBack = s.isSalarySlipOpen || s.isSalaryModalOpen || s.mobileTab !== 'home';
+        if (stillCanGoBack) window.history.pushState({ sbApp: true }, '');
+        return;
+      }
+
+      if (s.isSalarySlipOpen) {
+        setIsSalarySlipOpen(false);
+        const stillCanGoBack = s.isSalaryModalOpen || s.mobileTab !== 'home';
+        if (stillCanGoBack) window.history.pushState({ sbApp: true }, '');
+        return;
+      }
+
+      if (s.isSalaryModalOpen) {
+        setIsSalaryModalOpen(false);
+        if (s.mobileTab !== 'home') window.history.pushState({ sbApp: true }, '');
+        return;
+      }
+
+      if (isSubView) {
+        const nextTab = s.subViewOrigin;
+        setMobileTab(nextTab);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (nextTab !== 'home') {
+          window.history.pushState({ sbApp: true }, '');
+        }
+        return;
+      }
+
+      if (s.mobileTab !== 'home') {
+        setMobileTab('home');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // 1. Initial Firestore connection test
   useEffect(() => {
@@ -234,7 +356,7 @@ export default function App() {
     }
 
     setActiveReminderAlert({ title, message, timeLabel });
-    playSoftReminderChime();
+    playSoftReminderChime(6000);
     await triggerBrowserTimeNotification({
       title,
       body: message,
@@ -731,7 +853,8 @@ export default function App() {
       }
 
       const calcResult = calculateTotalDuration(newSections);
-      const incentiveResult = calculateEarlyIncentive(newSections, dutyMinsVal);
+      const earlyRules = getEarlyIncentiveOptions(salarySettings);
+      const incentiveResult = calculateEarlyIncentive(newSections, dutyMinsVal, earlyRules);
       const isSun = isSunday(todayDay, todayMonth, todayYear);
       const isManHol = (existingMonth.manualHolidays || []).includes(todayDay);
       const isManHalf = (existingMonth.manualHalfDays || []).includes(todayDay);
@@ -739,7 +862,7 @@ export default function App() {
       const isHalfDay =
         !isOffDay &&
         (isManHalf || (calcResult.totalMinutes > 0 && calcResult.totalMinutes <= halfDutyThreshold));
-      const effectiveEarlyInc = isOffDay ? 0 : isHalfDay ? -150 : incentiveResult.amount;
+      const effectiveEarlyInc = isOffDay ? 0 : isHalfDay ? -earlyRules.latePenaltyAmount : incentiveResult.amount;
 
       let otDurationStr = '00 H 00 M';
       if (!isOffDay && calcResult.totalMinutes > 0) {
@@ -1331,7 +1454,8 @@ export default function App() {
     const dutyMins = parseDutyHoursToMinutes(salarySettings?.dailyDutyHours || '08:30');
     const halfDutyMinsThreshold = Math.floor(dutyMins / 2);
     const calcResult = calculateTotalDuration(monthData.sections);
-    const incentiveResult = calculateEarlyIncentive(monthData.sections, dutyMins);
+    const earlyRules = getEarlyIncentiveOptions(salarySettings);
+    const incentiveResult = calculateEarlyIncentive(monthData.sections, dutyMins, earlyRules);
 
     const isSun = isSunday(currentDayNumber, currentMonth, currentYear);
     const isManHol = (monthData.manualHolidays || []).includes(currentDayNumber);
@@ -1339,7 +1463,7 @@ export default function App() {
     const isManHalf = (monthData.manualHalfDays || []).includes(currentDayNumber);
     const isOffDay = isSun || isManHol;
     const isHalfDay = !isOffDay && (isManHalf || (calcResult.totalMinutes > 0 && calcResult.totalMinutes <= halfDutyMinsThreshold));
-    const effectiveEarlyInc = isOffDay ? 0 : (isHalfDay ? -150 : incentiveResult.amount);
+    const effectiveEarlyInc = isOffDay ? 0 : (isHalfDay ? -earlyRules.latePenaltyAmount : incentiveResult.amount);
 
     let otDurationStr = '00 H 00 M';
     if (!isOffDay && calcResult.totalMinutes > 0) {
@@ -1653,6 +1777,88 @@ export default function App() {
     }
   };
 
+  // Full JSON Backup export
+  const handleExportFullBackup = () => {
+    const payload = buildFullBackupPayload({
+      storage: appState,
+      salarySettings,
+      advanceLoans,
+      expenses,
+    });
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `SalaryBro_Backup_${getLocalTodayDateString()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setLastSavedNotice('Full backup (.json) downloaded');
+    setTimeout(() => setLastSavedNotice(''), 3000);
+  };
+
+  // Full JSON Backup restore (with in-app confirmation modal)
+  const handleImportFullBackup = async (file: File) => {
+    try {
+      const text = await file.text();
+      const backup = parseFullBackupPayload(text);
+      if (!backup) {
+        setLastSavedNotice('Invalid backup file. Please choose a valid SalaryBro .json backup.');
+        setTimeout(() => setLastSavedNotice(''), 4000);
+        return;
+      }
+
+      setConfirmModal({
+        isOpen: true,
+        title: 'Restore Full Backup?',
+        message: `This will restore saved attendance months, settings, advances, and expenses from ${backup.exportedAt.split('T')[0]}.`,
+        confirmLabel: 'Restore Data',
+        isDanger: false,
+        onConfirm: () => {
+          setAppState(backup.storage);
+          saveStorage(backup.storage);
+          const mergedSettings = backup.salarySettings
+            ? ({ ...DEFAULT_SALARY_SETTINGS, ...backup.salarySettings } as SalarySettings)
+            : salarySettings;
+          if (backup.salarySettings) {
+            setSalarySettings(mergedSettings);
+            saveSalarySettings(mergedSettings);
+          }
+          setAdvanceLoans(backup.advanceLoans);
+          saveAdvanceLoans(backup.advanceLoans);
+          setExpenses(backup.expenses);
+          saveExpenseClaims(backup.expenses);
+
+          const activeUid = auth.currentUser?.uid || currentUser?.uid;
+          if (activeUid) {
+            saveAllUserMonthsData(activeUid, backup.storage.months).catch((e) =>
+              console.error('Firestore restore months error:', e)
+            );
+            if (backup.salarySettings) {
+              saveUserSalarySettings(activeUid, mergedSettings).catch((e) =>
+                console.error('Firestore restore settings error:', e)
+              );
+            }
+            saveUserAdvanceLoans(activeUid, backup.advanceLoans).catch((e) =>
+              console.error('Firestore restore loans error:', e)
+            );
+            saveUserExpenseClaims(activeUid, backup.expenses).catch((e) =>
+              console.error('Firestore restore expenses error:', e)
+            );
+          }
+
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+          setLastSavedNotice('Backup restored successfully');
+          setTimeout(() => setLastSavedNotice(''), 3500);
+        },
+      });
+    } catch {
+      setLastSavedNotice('Could not read the selected backup file.');
+      setTimeout(() => setLastSavedNotice(''), 3500);
+    }
+  };
+
   // Update Month-wise Salary Data (Early/Bill Incentive Manual, PF, ESI, Advance, etc.)
   const handleUpdateSalaryData = (updatedSalaryData: MonthSalaryData) => {
     setAppState((prev) => {
@@ -1694,7 +1900,52 @@ export default function App() {
   const dutyMins = parseDutyHoursToMinutes(salarySettings?.dailyDutyHours || '08:30');
   const halfDutyMinsThreshold = Math.floor(dutyMins / 2);
   const rawTotalCalc = calculateTotalDuration(monthData.sections);
-  const rawEarlyInc = calculateEarlyIncentive(monthData.sections, dutyMins);
+  const rawEarlyInc = calculateEarlyIncentive(monthData.sections, dutyMins, getEarlyIncentiveOptions(salarySettings));
+
+  // Find most recent previous saved day with time entries for 1-tap "Copy Prev"
+  const previousSavedDay = (() => {
+    const entries = monthData.dailyEntries || {};
+    const candidates = (Object.values(entries) as DayRecord[])
+      .filter(
+        (rec) =>
+          Boolean(rec) &&
+          Number(rec.dayNumber) < currentDayNumber &&
+          Array.isArray(rec.sections) &&
+          rec.sections.some((s) => (s.startTime && s.startTime.trim()) || (s.endTime && s.endTime.trim()))
+      )
+      .sort((a, b) => Number(b.dayNumber) - Number(a.dayNumber));
+    return candidates[0] || null;
+  })();
+
+  const handleCopyPreviousDay = () => {
+    if (!previousSavedDay) return;
+    const copiedSections = JSON.parse(JSON.stringify(previousSavedDay.sections)) as [
+      TimeEntry,
+      TimeEntry,
+      TimeEntry,
+      TimeEntry
+    ];
+    setAppState((prev) => {
+      const cur = prev.months[currentMonth] || createDefaultMonthData();
+      const nextState = {
+        ...prev,
+        months: {
+          ...prev.months,
+          [currentMonth]: {
+            ...cur,
+            sections: copiedSections,
+          },
+        },
+      };
+      saveStorage(nextState);
+      return nextState;
+    });
+    if (copiedSections[3]?.startTime || copiedSections[3]?.endTime) {
+      setShowSection4(true);
+    }
+    setLastSavedNotice(`Copied times from Day ${previousSavedDay.dayNumber}`);
+    setTimeout(() => setLastSavedNotice(''), 2500);
+  };
 
   const isCurrentManHalf = (monthData.manualHalfDays || []).includes(currentDayNumber);
   const isCurrentHalfDay = !isCurrentOffDay && (isCurrentManHalf || (rawTotalCalc.totalMinutes > 0 && rawTotalCalc.totalMinutes <= halfDutyMinsThreshold));
@@ -1739,10 +1990,10 @@ export default function App() {
   const activeNextEmptyIdx = findNextEmptySessionIndex(monthData.sections);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-100 via-[#F1F5F9] to-slate-100/80 p-2.5 sm:p-3.5 pb-20 xl:pb-3.5 flex flex-col w-full">
+    <div className="min-h-screen bg-[#F1F4F8] px-2.5 pt-2.5 sm:px-4 sm:pt-4 pb-[72px] xl:pb-3 flex flex-col w-full">
       {/* 1. OVERALL APPLICATION CONTAINER */}
-      <div className="w-full bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 rounded-none sm:rounded-3xl p-0 sm:p-3.5 xl:p-4 shadow-none sm:shadow-[0_1px_3px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(15,23,42,0.08)] flex flex-col gap-3">
-        {/* 2. TOP HEADER (Branding, Desktop Nav, Attendance Month Switcher & Right Menu Bar Icon) */}
+      <div className="w-full max-w-[1480px] mx-auto bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 rounded-none sm:rounded-[26px] p-0 sm:p-4 sm:pb-2.5 xl:p-5 xl:pb-3 shadow-none sm:shadow-[0_1px_2px_rgba(9,13,22,0.03),0_18px_42px_-18px_rgba(9,13,22,0.1)] flex flex-col gap-3">
+        {/* 2. TOP HEADER */}
         <Header
           selectedMonth={currentMonth}
           selectedYear={currentYear}
@@ -1758,22 +2009,22 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="bg-indigo-600 text-white rounded-2xl p-3.5 shadow-md shadow-indigo-600/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+            className="sb-hero-obsidian text-white rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sb-pop-in"
           >
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                <BellRing className="w-4.5 h-4.5 text-amber-200" />
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                <BellRing className="w-4 h-4 text-emerald-300 sb-bell-ring" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-display text-xs sm:text-sm font-bold text-white leading-snug break-words">
                     {activeReminderAlert.title}
                   </span>
-                  <span className="text-[10px] font-mono font-bold text-indigo-100">
-                    {activeReminderAlert.timeLabel}
+                  <span className="text-[11px] font-mono font-semibold text-emerald-300">
+                    · {activeReminderAlert.timeLabel}
                   </span>
                 </div>
-                <p className="text-xs text-indigo-50 mt-0.5 leading-snug break-words">
+                <p className="text-xs text-slate-300 mt-0.5 leading-snug break-words">
                   {activeReminderAlert.message}
                 </p>
               </div>
@@ -1783,17 +2034,21 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
+                  stopReminderSound();
                   setActiveReminderAlert(null);
                   handleGoToTodayAttendance();
                 }}
-                className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
+                className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-slate-900 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap active:scale-95"
               >
                 Update Time Now
               </button>
               <button
                 type="button"
-                onClick={() => setActiveReminderAlert(null)}
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                onClick={() => {
+                  stopReminderSound();
+                  setActiveReminderAlert(null);
+                }}
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-95"
                 aria-label="Dismiss Reminder"
               >
                 <X className="w-4 h-4" />
@@ -1804,8 +2059,11 @@ export default function App() {
 
         {/* TRANSIENT ACTION FEEDBACK TOAST */}
         {lastSavedNotice && (
-          <div className="bg-slate-900 text-white rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center justify-between gap-2">
-            <span className="break-words leading-snug">{lastSavedNotice}</span>
+          <div className="bg-[#090D16] text-white border border-slate-800 rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 shadow-sm sb-pop-in">
+            <span className="flex items-center gap-2 break-words leading-snug">
+              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              {lastSavedNotice}
+            </span>
             <button
               type="button"
               onClick={() => setLastSavedNotice('')}
@@ -1867,43 +2125,49 @@ export default function App() {
 
               {/* SESSIONS SECTION */}
               <div className="w-full flex flex-col gap-2.5">
-                <div className="flex items-start justify-between px-0.5 gap-2">
+                <div className="flex items-center justify-between px-0.5 gap-2">
                   <div>
-                    <span className="text-xs font-bold tracking-wide text-slate-600 block">
-                      Daily Work Sessions
+                    <span className="text-[13px] font-bold tracking-[-0.01em] text-[#090D16] block">
+                      Work Sessions
                     </span>
                     {/* HOLIDAY & LEAVE STATUS BELOW DAILY WORK SESSIONS TEXT */}
                     {isCurrentSunday && (
-                      <div className="mt-1">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-lg border text-sky-800 bg-sky-50/90 border-sky-200/90">
-                          Sunday — Holiday {hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber] ? '· Worked (1 Day Bonus)' : '· Weekly Off'}
-                        </span>
-                      </div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-700 mt-0.5">
+                        Sunday · {hasAnyActiveSessionTimes || !!monthData.dailyEntries?.[currentDayNumber] ? 'Worked (1 Day Holiday Bonus)' : 'Weekly Off'}
+                      </span>
                     )}
                     {isCurrentManualHoliday && !isCurrentSunday && (
-                      <div className="mt-1">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50/90 border border-amber-200/90 px-2 py-0.5 rounded-lg">
-                          <Palmtree className="w-3 h-3 text-amber-600" />
-                          Holiday · Off Day (Not Deducted)
-                        </span>
-                      </div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700 mt-0.5">
+                        <Palmtree className="w-3 h-3 text-amber-600" />
+                        Holiday · Off Day (Not Deducted)
+                      </span>
                     )}
                     {isCurrentManualLeave && !isCurrentSunday && !isCurrentManualHoliday && (
-                      <div className="mt-1">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-800 bg-rose-50/90 border border-rose-200/90 px-2 py-0.5 rounded-lg">
-                          <UserX className="w-3 h-3 text-rose-600" />
-                          Unpaid Leave · 1 Day Deducted
-                        </span>
-                      </div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-rose-700 mt-0.5">
+                        <UserX className="w-3 h-3 text-rose-600" />
+                        Unpaid Leave · 1 Day Deducted
+                      </span>
                     )}
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {previousSavedDay && !hasAnyActiveSessionTimes && (
+                      <button
+                        type="button"
+                        onClick={handleCopyPreviousDay}
+                        className="px-3 py-1.5 rounded-xl sb-btn-primary inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold whitespace-nowrap shrink-0"
+                        title={`Copy session times from Day ${previousSavedDay.dayNumber}`}
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy D{previousSavedDay.dayNumber}</span>
+                      </button>
+                    )}
+
                     {hasAnyActiveSessionTimes && (
                       <button
                         type="button"
                         onClick={handleResetCurrentSessions}
-                        className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs text-xs font-semibold whitespace-nowrap shrink-0"
+                        className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 transition-all inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold whitespace-nowrap shrink-0"
                         title="Cancel / Reset session entries (clear loaded record)"
                         aria-label="Cancel or reset current session entries"
                       >
@@ -1917,7 +2181,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setShowSection4(true)}
-                        className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs text-xs font-semibold whitespace-nowrap shrink-0"
+                        className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 transition-all inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold whitespace-nowrap shrink-0"
                         title="Add Session 4 (Overtime / Night)"
                         aria-label="Add Session 4 (Overtime / Night)"
                       >
@@ -1993,20 +2257,18 @@ export default function App() {
               </div>
 
               {/* COMPACT DAILY SHIFT NOTE BAR */}
-              <div className="w-full bg-white border border-slate-200/85 rounded-2xl px-3.5 py-2.5 shadow-2xs flex flex-col sm:flex-row sm:items-center gap-2">
+              <div className="w-full sb-card rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
                 <div className="flex items-center gap-2 shrink-0">
-                  <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200/70 text-indigo-600 flex items-center justify-center shrink-0">
-                    <StickyNote className="w-3.5 h-3.5" />
-                  </div>
+                  <StickyNote className="w-4 h-4 text-slate-400 shrink-0" />
                   <label
                     htmlFor="attendance-daily-note"
-                    className="text-xs font-bold text-slate-700 whitespace-nowrap"
+                    className="text-xs font-semibold text-slate-700 whitespace-nowrap"
                   >
                     Day {currentDayNumber} Note
                   </label>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
                   <input
                     id="attendance-daily-note"
                     type="text"
@@ -2016,8 +2278,8 @@ export default function App() {
                       ''
                     }
                     onChange={(e) => handleSaveDayNote(currentDayNumber, e.target.value)}
-                    placeholder="Add shift note (e.g., Client site visit, Petrol ₹150, Late bus)..."
-                    className="w-full px-3 py-1.5 bg-slate-50/90 hover:bg-white focus:bg-white border border-slate-200/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all"
+                    placeholder="Add shift note (client site, petrol ₹150, late bus)..."
+                    className="w-full px-3 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-[#090D16] focus:ring-2 focus:ring-[#090D16]/10 rounded-xl text-xs text-[#090D16] placeholder:text-slate-400 outline-none transition-all"
                   />
                   {(monthData.dailyNotes?.[currentDayNumber] ||
                     monthData.dailyEntries?.[currentDayNumber]?.note) && (
@@ -2034,7 +2296,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => openSubView('expenses', 'profile')}
-                    className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/90 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     title="Open Notes & Petrol Expense Claims"
                   >
                     Claims
@@ -2164,6 +2426,16 @@ export default function App() {
             syncStatus={syncStatus}
             isSyncing={isSyncing}
             onOpenAuth={() => setIsAuthModalOpen(true)}
+            onSignOut={() => {
+              signOut(auth)
+                .then(() => {
+                  setLastSavedNotice('Logged out successfully.');
+                  setTimeout(() => setLastSavedNotice(''), 3000);
+                })
+                .catch((err) => {
+                  console.error('Logout failed:', err);
+                });
+            }}
             onSyncNow={handleSyncNow}
             onOpenSettings={() => setIsSalaryModalOpen(true)}
             onOpenSalarySlip={() => setIsSalarySlipOpen(true)}
@@ -2174,20 +2446,22 @@ export default function App() {
             onGoToExpenses={() => openSubView('expenses', 'profile')}
             onExportPdf={handleExportMonthPdf}
             onExportExcel={handleExportMonthExcel}
+            onExportBackup={handleExportFullBackup}
+            onImportBackup={handleImportFullBackup}
             onClearCurrentMonth={handleClearCurrentMonth}
           />
         )}
 
-        {/* 4. FOOTER: Powered by Karthi Designer with clickable link opening in new tab */}
-        <footer className="w-full pt-2.5 pb-0.5 border-t border-slate-200/80 flex items-center justify-center text-center text-xs text-slate-500 font-medium tracking-wide shrink-0">
-          <span className="font-display font-semibold text-slate-700">SalaryBro</span>
-          <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
+        {/* 4. FOOTER */}
+        <footer className="w-full -mt-1.5 pt-2 pb-0 border-t border-slate-200/75 flex items-center justify-center text-center text-[11px] leading-none text-slate-400 font-medium tracking-wide shrink-0">
+          <span className="font-display font-semibold text-slate-600">SalaryBro</span>
+          <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
           <span>Powered by </span>
           <a
             href="https://karthickg.vercel.app/"
             target="_blank"
             rel="noopener noreferrer"
-            className="ml-1 font-semibold text-slate-900 hover:text-indigo-600 underline underline-offset-2 decoration-slate-300 hover:decoration-indigo-400 transition-colors cursor-pointer"
+            className="ml-1 font-semibold text-slate-700 hover:text-slate-900 underline underline-offset-2 decoration-slate-300 transition-colors cursor-pointer"
           >
             Karthi Designer
           </a>

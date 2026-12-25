@@ -2,11 +2,11 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { MonthData, DayRecord, SalarySettings } from '../types';
 import { calculateTotalDuration, formatTotalMinutes } from './timeCalculator';
-import { getDaysInMonth, getYearFromDate, isSunday } from './dateUtils';
+import { getDaysInMonth, getMonthIndex, getYearFromDate, isSunday } from './dateUtils';
 import { createEmptyTimeEntry, MONTHS } from './storage';
-import { calculateMonthlySalary } from './salaryCalculator';
+import { calculateMonthlySalary, getBillRate } from './salaryCalculator';
 
-export async function exportMonthPdfReport(monthName: string, monthObj: MonthData): Promise<void> {
+function generateMonthPdfDoc(monthName: string, monthObj: MonthData): { doc: jsPDF; fileName: string } {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'pt',
@@ -207,6 +207,11 @@ export async function exportMonthPdfReport(monthName: string, monthObj: MonthDat
   }
 
   const fileName = `Salary_Calculator_${monthName}_Report_${year}.pdf`;
+  return { doc, fileName };
+}
+
+export async function exportMonthPdfReport(monthName: string, monthObj: MonthData): Promise<void> {
+  const { doc, fileName } = generateMonthPdfDoc(monthName, monthObj);
   doc.save(fileName);
 }
 
@@ -276,13 +281,13 @@ export function generateSalarySlipDoc(
   const earningsRows = [
     ['Basic Salary (Earned)', `Rs. ${salaryCalc.earnedBasicSalary.toLocaleString()}`],
     ['Early Arrival Incentive', `Rs. ${salaryCalc.earlyIncentive.toLocaleString()}`],
-    [`Bill Incentive (${salaryCalc.autoBillCount} bills @ Rs. 30)`, `Rs. ${salaryCalc.billIncentive.toLocaleString()}`],
+    [`Bill Incentive (${salaryCalc.autoBillCount} bills @ Rs. ${getBillRate(settings)})`, `Rs. ${salaryCalc.billIncentive.toLocaleString()}`],
     [`Leave Incentive (${salaryCalc.leaveBonusDays || 0} days)`, `Rs. ${salaryCalc.leaveIncentive.toLocaleString()}`],
     [`Holiday Incentive (${salaryCalc.holidayWorkedDays || 0} days)`, `Rs. ${(salaryCalc.holidayWorkedSalary || 0).toLocaleString()}`],
     [
       (salaryCalc.totalShortageMinutes || 0) > 0
-        ? `Overtime (OT) Incentive (Net ${salaryCalc.netPayableOtFormatted})`
-        : `Overtime (OT) Incentive (${(salaryCalc.totalOtMinutes / 60).toFixed(1)} hrs)`,
+        ? `Overtime (OT) Incentive (Net ${salaryCalc.netPayableOtFormatted} @ Rs. ${salaryCalc.perHourRate}/hr)`
+        : `Overtime (OT) Incentive (${salaryCalc.totalOtFormatted} @ Rs. ${salaryCalc.perHourRate}/hr)`,
       `Rs. ${salaryCalc.otIncentive.toLocaleString()}`,
     ],
   ];
@@ -493,4 +498,213 @@ export async function printSalarySlipPdf(
       URL.revokeObjectURL(blobUrl);
     }, 60000);
   };
+}
+
+/**
+ * Builds a clean, WhatsApp-ready English text summary for a given month.
+ */
+export function buildMonthlyReportShareText(
+  monthName: string,
+  monthObj: MonthData,
+  settings: SalarySettings
+): string {
+  const calc = calculateMonthlySalary(monthName, monthObj, settings);
+  const titleMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1).toLowerCase();
+  const lines: string[] = [
+    `*SalaryBro Monthly Report — ${titleMonth} ${calc.year}*`,
+    '',
+    `*Attendance*`,
+    `Working Days: ${calc.workingDays}`,
+    `Present: ${calc.presentDays} | Leave: ${calc.leaveDays} | Half Days: ${calc.halfDaysCount}`,
+    `Worked Hours: ${calc.totalWorkedFormatted}`,
+    `OT Hours: ${calc.totalOtFormatted}`,
+    '',
+    `*Earnings*`,
+    `Basic Salary: Rs. ${calc.earnedBasicSalary.toLocaleString('en-IN')}`,
+    `Early Incentive: Rs. ${calc.earlyIncentive.toLocaleString('en-IN')}`,
+    `Bill Incentive: Rs. ${calc.billIncentive.toLocaleString('en-IN')}`,
+    `Leave Incentive: Rs. ${calc.leaveIncentive.toLocaleString('en-IN')}`,
+    `Holiday Incentive: Rs. ${(calc.holidayWorkedSalary || 0).toLocaleString('en-IN')}`,
+    `OT Incentive: Rs. ${calc.otIncentive.toLocaleString('en-IN')}`,
+    `Total Earnings: Rs. ${calc.totalEarnings.toLocaleString('en-IN')}`,
+    '',
+    `*Deductions*`,
+    `Total Deductions: Rs. ${calc.totalDeductions.toLocaleString('en-IN')}`,
+    '',
+    `*Net Salary: Rs. ${calc.netSalary.toLocaleString('en-IN')}*`,
+  ];
+
+  if (calc.hasLastDayEndTime) {
+    lines.push(
+      `Bank Transfer: Rs. ${calc.bankTransferAmount.toLocaleString('en-IN')}`,
+      `Cash in Hand: Rs. ${calc.cashInHandAmount.toLocaleString('en-IN')}`
+    );
+  }
+
+  return lines.join('\n');
+}
+
+export interface ShareMonthlyReportResult {
+  method: 'native' | 'whatsapp' | 'cancelled';
+  text: string;
+  whatsappUrl: string;
+  fileName: string;
+}
+
+/**
+ * 1-tap share for Monthly Report (WhatsApp/PDF).
+ * Uses Web Share API with the PDF file attached when supported (mobile Android/iOS),
+ * otherwise downloads the PDF, copies the summary text, and returns a WhatsApp link.
+ */
+export async function shareMonthlyReport(
+  monthName: string,
+  monthObj: MonthData,
+  settings: SalarySettings
+): Promise<ShareMonthlyReportResult> {
+  const calc = calculateMonthlySalary(monthName, monthObj, settings);
+  const now = new Date();
+  const monthIdx = getMonthIndex(monthName);
+  const isPastMonth =
+    calc.year < now.getFullYear() ||
+    (calc.year === now.getFullYear() && monthIdx < now.getMonth());
+  const isSlipReady = (Boolean(calc.hasLastDayEndTime) || isPastMonth) && calc.loggedDaysCount > 0;
+
+  const { doc, fileName } = isSlipReady
+    ? generateSalarySlipDoc(monthName, monthObj, settings)
+    : generateMonthPdfDoc(monthName, monthObj);
+
+  const text = buildMonthlyReportShareText(monthName, monthObj, settings);
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  const pdfBlob = doc.output('blob');
+  const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+  const nav = navigator as Navigator & {
+    canShare?: (data?: ShareData) => boolean;
+    share?: (data?: ShareData) => Promise<void>;
+  };
+
+  if (typeof nav.share === 'function' && (!nav.canShare || nav.canShare({ files: [pdfFile] }))) {
+    try {
+      await nav.share({
+        title: `SalaryBro Report — ${monthName} ${calc.year}`,
+        text,
+        files: [pdfFile],
+      });
+      return { method: 'native', text, whatsappUrl, fileName };
+    } catch (err: any) {
+      if (err && err.name === 'AbortError') {
+        return { method: 'cancelled', text, whatsappUrl, fileName };
+      }
+      // Fall through to PDF download + WhatsApp link fallback
+    }
+  }
+
+  doc.save(fileName);
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+    }
+  } catch {
+    // Ignore clipboard failure in restricted iframes
+  }
+
+  return { method: 'whatsapp', text, whatsappUrl, fileName };
+}
+
+/**
+ * Builds a clean, WhatsApp-ready Salary Slip summary text.
+ */
+export function buildSalarySlipShareText(
+  monthName: string,
+  monthObj: MonthData,
+  settings: SalarySettings
+): string {
+  const calc = calculateMonthlySalary(monthName, monthObj, settings);
+  const titleMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1).toLowerCase();
+  const lines: string[] = [
+    `*SALARY PAYSLIP — ${titleMonth} ${calc.year}*`,
+    `SalaryBro`,
+    '',
+    `*Attendance Summary*`,
+    `Working Days: ${calc.workingDays} | Present: ${calc.presentDays}`,
+    `Leave: ${calc.leaveDays} | Half Days: ${calc.halfDaysCount}`,
+    `OT Hours: ${calc.totalOtFormatted}`,
+    '',
+    `*Earnings*`,
+    `Basic Salary: Rs. ${calc.earnedBasicSalary.toLocaleString('en-IN')}`,
+    `Early Incentive: Rs. ${calc.earlyIncentive.toLocaleString('en-IN')}`,
+    `Bill Incentive: Rs. ${calc.billIncentive.toLocaleString('en-IN')}`,
+    `Leave Incentive: Rs. ${calc.leaveIncentive.toLocaleString('en-IN')}`,
+    `Holiday Incentive: Rs. ${(calc.holidayWorkedSalary || 0).toLocaleString('en-IN')}`,
+    `OT Incentive (@ Rs. ${calc.perHourRate}/hr): Rs. ${calc.otIncentive.toLocaleString('en-IN')}`,
+    `*Total Earnings: Rs. ${calc.totalEarnings.toLocaleString('en-IN')}*`,
+    '',
+    `*Deductions*`,
+    `PF: Rs. ${calc.pf.toLocaleString('en-IN')} | ESI: Rs. ${calc.esi.toLocaleString('en-IN')}`,
+    `Advance: Rs. ${calc.advance.toLocaleString('en-IN')}`,
+    `Half Day: Rs. ${calc.halfDayDeduction.toLocaleString('en-IN')} | Leave Ded: Rs. ${calc.otherDeduction.toLocaleString('en-IN')}`,
+    `*Total Deductions: Rs. ${calc.totalDeductions.toLocaleString('en-IN')}*`,
+    '',
+    `*NET PAYABLE SALARY: Rs. ${calc.netSalary.toLocaleString('en-IN')}*`,
+  ];
+
+  if (calc.hasLastDayEndTime) {
+    lines.push(
+      `Bank Transfer: Rs. ${calc.bankTransferAmount.toLocaleString('en-IN')}`,
+      `Cash in Hand: ${
+        calc.cashInHandAmount < 0
+          ? `-Rs. ${Math.abs(calc.cashInHandAmount).toLocaleString('en-IN')}`
+          : `Rs. ${calc.cashInHandAmount.toLocaleString('en-IN')}`
+      }`
+    );
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * 1-tap share strictly for the Salary Slip PDF (WhatsApp / Web Share).
+ */
+export async function shareSalarySlip(
+  monthName: string,
+  monthObj: MonthData,
+  settings: SalarySettings
+): Promise<ShareMonthlyReportResult> {
+  const calc = calculateMonthlySalary(monthName, monthObj, settings);
+  const { doc, fileName } = generateSalarySlipDoc(monthName, monthObj, settings);
+  const text = buildSalarySlipShareText(monthName, monthObj, settings);
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  const pdfBlob = doc.output('blob');
+  const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+  const nav = navigator as Navigator & {
+    canShare?: (data?: ShareData) => boolean;
+    share?: (data?: ShareData) => Promise<void>;
+  };
+
+  if (typeof nav.share === 'function' && (!nav.canShare || nav.canShare({ files: [pdfFile] }))) {
+    try {
+      await nav.share({
+        title: `Salary Slip — ${monthName} ${calc.year}`,
+        text,
+        files: [pdfFile],
+      });
+      return { method: 'native', text, whatsappUrl, fileName };
+    } catch (err: any) {
+      if (err && err.name === 'AbortError') {
+        return { method: 'cancelled', text, whatsappUrl, fileName };
+      }
+    }
+  }
+
+  doc.save(fileName);
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+    }
+  } catch {
+    // Ignore clipboard failure in restricted iframes
+  }
+
+  return { method: 'whatsapp', text, whatsappUrl, fileName };
 }

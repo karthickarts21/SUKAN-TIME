@@ -167,13 +167,21 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
 
   const savedCount = Object.keys(dailyEntries).length;
 
+  const todayNow = new Date();
+  const isViewingCurrentMonthYear =
+    todayNow.getFullYear() === currentYear && todayNow.getMonth() === monthIdx;
+  const realTodayDay = todayNow.getDate();
+
   return (
-    <div className="w-full p-3.5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs">
-      <div className="flex items-center justify-between mb-2.5 px-0.5 flex-wrap gap-2">
+    <div className="w-full p-3.5 sm:p-4 sb-card rounded-2xl sb-fade-up">
+      <div className="flex items-center justify-between mb-3 px-0.5 flex-wrap gap-2">
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-          <span className="text-xs font-bold tracking-wide text-slate-700">
-            Day Selector
-          </span>
+          <div className="flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="text-[13px] font-bold tracking-[-0.01em] text-[#090D16]">
+              Calendar
+            </span>
+          </div>
           {hasSavedData && (
             <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
               <span className="text-slate-300">·</span>
@@ -251,7 +259,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
               <button
                 type="button"
                 onClick={handlePrevMonth}
-                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-indigo-50 active:bg-indigo-100 border border-slate-200/90 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-all cursor-pointer"
                 title="Previous Month"
                 aria-label="Previous Month"
               >
@@ -264,10 +272,10 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                   setPickerYear(currentYear);
                   setIsPickerOpen((prev) => !prev);
                 }}
-                className={`h-8 px-2.5 rounded-xl border font-mono text-xs font-extrabold tracking-tight flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap shadow-2xs ${
+                className={`h-8 px-3 rounded-xl border text-xs font-bold tracking-tight tabular-nums flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                   isPickerOpen
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'bg-slate-50 hover:bg-indigo-50 text-slate-900 hover:text-indigo-700 border-slate-200/90 hover:border-indigo-300'
+                    ? 'bg-[#090D16] text-white border-[#090D16]'
+                    : 'bg-slate-50 hover:bg-slate-100 text-[#090D16] border-slate-200/80'
                 }`}
                 title="Select Full Month & Year"
                 aria-expanded={isPickerOpen}
@@ -278,7 +286,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                 </span>
                 <ChevronDown
                   className={`w-3 h-3 transition-transform duration-150 ${
-                    isPickerOpen ? 'rotate-180 text-indigo-100' : 'text-slate-400'
+                    isPickerOpen ? 'rotate-180 text-slate-300' : 'text-slate-400'
                   }`}
                 />
               </button>
@@ -286,7 +294,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
               <button
                 type="button"
                 onClick={handleNextMonth}
-                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-indigo-50 active:bg-indigo-100 border border-slate-200/90 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-all cursor-pointer"
                 title="Next Month"
                 aria-label="Next Month"
               >
@@ -295,7 +303,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
 
               {isPickerOpen && (
                 <div
-                  className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white border border-slate-200/90 rounded-2xl shadow-[0_14px_38px_-10px_rgba(15,23,42,0.22)] p-3.5 z-50 space-y-3"
+                  className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white border border-slate-200/90 rounded-2xl shadow-[0_18px_42px_-12px_rgba(9,13,22,0.24)] p-3.5 z-50 space-y-3 sb-pop-in"
                   role="dialog"
                   aria-label="Select Month and Year"
                 >
@@ -304,18 +312,18 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                     <button
                       type="button"
                       onClick={() => setPickerYear((y) => Math.max(2020, y - 1))}
-                      className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/85 text-slate-600 hover:text-indigo-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/85 text-slate-600 hover:text-[#090D16] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                       aria-label="Previous Year"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
 
-                    <div className="relative flex-1 flex items-center bg-slate-50 hover:bg-white border border-slate-200/90 focus-within:border-indigo-500 rounded-xl px-3 h-8">
-                      <Calendar className="w-3.5 h-3.5 text-indigo-600 mr-2 shrink-0" />
+                    <div className="relative flex-1 flex items-center bg-slate-50 hover:bg-white border border-slate-200/90 focus-within:border-[#090D16] rounded-xl px-3 h-8">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-600 mr-2 shrink-0" />
                       <select
                         value={pickerYear}
                         onChange={(e) => setPickerYear(parseInt(e.target.value, 10))}
-                        className="appearance-none bg-transparent w-full text-center pr-4 font-mono text-xs font-extrabold text-slate-900 focus:outline-none cursor-pointer"
+                        className="appearance-none bg-transparent w-full text-center pr-4 text-xs font-extrabold text-[#090D16] tabular-nums focus:outline-none cursor-pointer"
                         aria-label="Select Full Year"
                       >
                         {YEAR_OPTIONS.map((yr) => (
@@ -330,7 +338,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                     <button
                       type="button"
                       onClick={() => setPickerYear((y) => Math.min(2035, y + 1))}
-                      className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/85 text-slate-600 hover:text-indigo-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/85 text-slate-600 hover:text-[#090D16] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                       aria-label="Next Year"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -348,8 +356,8 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                           onClick={() => handlePickMonth(m)}
                           className={`py-2 px-1.5 rounded-xl text-[11px] font-semibold transition-all cursor-pointer break-words leading-snug ${
                             isSelected
-                              ? 'bg-indigo-600 text-white font-bold shadow-xs'
-                              : 'bg-slate-50/90 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200/75 hover:border-indigo-200'
+                              ? 'bg-[#090D16] text-white font-bold shadow-xs'
+                              : 'bg-slate-50/90 hover:bg-slate-100 text-slate-700 hover:text-[#090D16] border border-slate-200/75 hover:border-slate-300'
                           }`}
                         >
                           {FULL_MONTH_LABELS[m] || m}
@@ -363,7 +371,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                     <button
                       type="button"
                       onClick={handleJumpToCurrentMonth}
-                      className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                      className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer"
                     >
                       Current Month
                     </button>
@@ -386,15 +394,13 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
         </div>
       </div>
 
-      {/* Mobile View Top Header Box for Weekdays (Starting from SUN) */}
+      {/* Mobile View Weekday Labels (clean typographic strip, starting from SUN) */}
       <div className="grid grid-cols-7 gap-1 mb-1.5 sm:hidden text-center">
         {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((dayName, idx) => (
           <div
             key={dayName}
-            className={`py-1.5 text-[10px] font-bold tracking-wider rounded-lg border ${
-              idx === 0
-                ? 'bg-sky-50 text-sky-700 border-sky-200/80'
-                : 'bg-slate-50 text-slate-500 border-slate-200/70'
+            className={`py-1 text-[10px] font-bold tracking-wider ${
+              idx === 0 ? 'text-sky-600' : 'text-slate-400'
             }`}
           >
             {dayName}
@@ -403,12 +409,12 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
       </div>
 
       {/* Grid of Day buttons: 1 to 31 */}
-      <div className="grid grid-cols-7 sm:grid-cols-11 md:grid-cols-16 lg:grid-cols-31 gap-1">
+      <div className="grid grid-cols-7 sm:grid-cols-11 md:grid-cols-16 lg:grid-cols-31 gap-1.5 sm:gap-1">
         {/* Empty offset slots on mobile view so Day 1 aligns under its actual weekday column */}
         {Array.from({ length: firstDayOfWeekIndex }).map((_, idx) => (
           <div
             key={`empty-offset-${idx}`}
-            className="sm:hidden min-h-[44px] rounded-xl border border-slate-100/80 bg-slate-50/40"
+            className="sm:hidden min-h-[44px] rounded-xl bg-slate-50/40"
           />
         ))}
 
@@ -459,7 +465,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
               if (isHalfDay) return 'bg-orange-500 text-white shadow-sm';
               if (isLate) return 'bg-violet-600 text-white shadow-sm';
               if (hasSavedData) return 'bg-emerald-600 text-white shadow-sm';
-              return 'bg-indigo-600 text-white shadow-sm';
+              return 'bg-[#090D16] text-white shadow-sm';
             }
 
             if (isSun) {
@@ -479,16 +485,18 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                 : 'bg-rose-50/75 text-rose-800 border border-rose-200/90 hover:bg-rose-100 hover:text-rose-950';
             }
             if (isHalfDay) {
-              return 'bg-orange-50 text-orange-950 border-2 border-orange-400 hover:bg-orange-100 shadow-2xs';
+              return 'bg-orange-50 text-orange-950 border border-orange-300 hover:bg-orange-100';
             }
             if (isLate) {
-              return 'bg-violet-50 text-violet-950 border-2 border-violet-400 hover:bg-violet-100 shadow-2xs';
+              return 'bg-violet-50 text-violet-950 border border-violet-300 hover:bg-violet-100';
             }
             if (hasSavedData) {
-              return 'bg-emerald-50/85 text-emerald-900 border border-emerald-300/90 hover:bg-emerald-100';
+              return 'bg-emerald-50/85 text-emerald-900 border border-emerald-200/90 hover:bg-emerald-100';
             }
-            return 'bg-slate-50/70 text-slate-600 border border-slate-200/75 hover:bg-white hover:border-indigo-300 hover:text-slate-900';
+            return 'bg-slate-50/70 text-slate-600 border border-slate-200/70 hover:bg-white hover:border-slate-300 hover:text-slate-900';
           })();
+
+          const isRealToday = isViewingCurrentMonthYear && day === realTodayDay;
 
           return (
             <button
@@ -501,7 +509,9 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                   onToggleHoliday(day);
                 }
               }}
-              className={`relative py-1 px-0.5 min-h-[46px] text-xs font-mono font-semibold rounded-xl transition-all duration-150 flex flex-col items-center justify-center cursor-pointer ${colorClasses}`}
+              className={`relative py-1 px-0.5 min-h-[46px] text-xs font-mono font-semibold rounded-xl transition-all duration-150 active:scale-95 flex flex-col items-center justify-center cursor-pointer ${colorClasses} ${
+                isRealToday && !isSelected && !isSun ? 'ring-1 ring-inset ring-emerald-500/70' : ''
+              }`}
               title={
                 isSun
                   ? `Day ${day}: Sunday (Holiday)${isSundayWorked ? ` - Worked${hasSavedData ? ` (${entry.totalDuration})` : ''}` : ''}`

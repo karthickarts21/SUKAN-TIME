@@ -18,7 +18,38 @@ export const DEFAULT_SALARY_SETTINGS: SalarySettings = {
   bankTransferMode: 'basic',
   timeFormat: '12h',
   isDarkMode: false,
+  billRate: 30,
+  earlyStartCutoff: '09:30',
+  earlyEndCutoff: '18:30',
+  earlyBonusAmount: 150,
+  latePenaltyAmount: 150,
+  freeLeaveBonusDays: 2,
 };
+
+export function getBillRate(settings?: SalarySettings): number {
+  const rate = settings?.billRate;
+  return typeof rate === 'number' && !isNaN(rate) && rate >= 0 ? rate : 30;
+}
+
+export function getFreeLeaveBonusDays(settings?: SalarySettings): number {
+  const days = settings?.freeLeaveBonusDays;
+  return typeof days === 'number' && !isNaN(days) && days >= 0 ? Math.round(days) : 2;
+}
+
+export function getEarlyIncentiveOptions(settings?: SalarySettings) {
+  return {
+    earlyStartCutoff: settings?.earlyStartCutoff || '09:30',
+    earlyEndCutoff: settings?.earlyEndCutoff || '18:30',
+    earlyBonusAmount:
+      typeof settings?.earlyBonusAmount === 'number' && !isNaN(settings.earlyBonusAmount) && settings.earlyBonusAmount >= 0
+        ? settings.earlyBonusAmount
+        : 150,
+    latePenaltyAmount:
+      typeof settings?.latePenaltyAmount === 'number' && !isNaN(settings.latePenaltyAmount) && settings.latePenaltyAmount >= 0
+        ? settings.latePenaltyAmount
+        : 150,
+  };
+}
 
 /**
  * Loads salary settings from localStorage or returns defaults
@@ -58,6 +89,25 @@ export function loadSalarySettings(): SalarySettings {
         : (typeof parsed.basicSalary === 'number' && parsed.basicSalary > 0 ? parsed.basicSalary : 0),
       bankTransferMode: parsed.bankTransferMode || 'basic',
       timeFormat: parsed.timeFormat === '24h' ? '24h' : '12h',
+      isDarkMode: Boolean(parsed.isDarkMode),
+      billRate: typeof parsed.billRate === 'number' && !isNaN(parsed.billRate) && parsed.billRate >= 0
+        ? parsed.billRate
+        : 30,
+      earlyStartCutoff: typeof parsed.earlyStartCutoff === 'string' && /^\d{2}:\d{2}$/.test(parsed.earlyStartCutoff)
+        ? parsed.earlyStartCutoff
+        : '09:30',
+      earlyEndCutoff: typeof parsed.earlyEndCutoff === 'string' && /^\d{2}:\d{2}$/.test(parsed.earlyEndCutoff)
+        ? parsed.earlyEndCutoff
+        : '18:30',
+      earlyBonusAmount: typeof parsed.earlyBonusAmount === 'number' && !isNaN(parsed.earlyBonusAmount) && parsed.earlyBonusAmount >= 0
+        ? parsed.earlyBonusAmount
+        : 150,
+      latePenaltyAmount: typeof parsed.latePenaltyAmount === 'number' && !isNaN(parsed.latePenaltyAmount) && parsed.latePenaltyAmount >= 0
+        ? parsed.latePenaltyAmount
+        : 150,
+      freeLeaveBonusDays: typeof parsed.freeLeaveBonusDays === 'number' && !isNaN(parsed.freeLeaveBonusDays) && parsed.freeLeaveBonusDays >= 0
+        ? Math.round(parsed.freeLeaveBonusDays)
+        : 2,
     };
   } catch (err) {
     console.error('Failed to load salary settings', err);
@@ -194,7 +244,10 @@ export function calculateMonthlySalary(
   const perDaySalary = workingDays > 0 ? Number((basicSalary / workingDays).toFixed(2)) : 0;
   const dutyMins = parseDutyHoursToMinutes(settings.dailyDutyHours || '08:30');
   const dailyDutyHoursDecimal = Number((dutyMins / 60).toFixed(2));
-  const perHourRate = dailyDutyHoursDecimal > 0 ? Number((perDaySalary / dailyDutyHoursDecimal).toFixed(2)) : 0;
+  const autoPerHourRate = dailyDutyHoursDecimal > 0 ? Number((perDaySalary / dailyDutyHoursDecimal).toFixed(2)) : 0;
+  const manualOtRate = monthObj.salaryData?.otHourlyRateManual;
+  const isOtRateManual = typeof manualOtRate === 'number' && !isNaN(manualOtRate) && manualOtRate >= 0;
+  const perHourRate = isOtRateManual ? Number(manualOtRate.toFixed(2)) : autoPerHourRate;
 
   const dailyEntries = monthObj.dailyEntries || {};
   const curDayNumber = parseInt(monthObj.date?.split('-')[2] || '0', 10);
@@ -277,11 +330,11 @@ export function calculateMonthlySalary(
       }
 
       // Sum automated early arrival / late departure incentive from daily records on regular working days only
-      // Requirement: half day kku "Early Incentive" -150 varanum
+      const earlyRules = getEarlyIncentiveOptions(settings);
       if (isHalfDay) {
-        autoEarlyIncentive += -150;
+        autoEarlyIncentive += -earlyRules.latePenaltyAmount;
       } else {
-        const computedEarly = calculateEarlyIncentive(entry.sections, dutyMins);
+        const computedEarly = calculateEarlyIncentive(entry.sections, dutyMins, earlyRules);
         if (computedEarly.hasEntries) {
           autoEarlyIncentive += computedEarly.amount;
         } else if (entry.earlyIncentive !== undefined) {
@@ -321,6 +374,8 @@ export function calculateMonthlySalary(
       perDaySalary,
       dailyDutyHoursDecimal,
       perHourRate,
+      autoPerHourRate,
+      isOtRateManual,
       loggedDaysCount: 0,
       totalWorkedMinutes: 0,
       totalWorkedFormatted: '00 H 00 M',
@@ -467,8 +522,9 @@ export function calculateMonthlySalary(
   // Requirement:
   // - Leave Incentive calculates ONLY at the end of the month (isMonthCompleted)
   // - Holiday Incentive (Sunday / Marked Holiday worked) calculates IMMEDIATELY as soon as time is updated
-  // - Leave 0 => 2 Days Salary Bonus, Leave 1 => 1 Day Salary Bonus, Leave >= 2 => 0 Bonus
-  const rawLeaveBonusDays = leaveDays === 0 ? 2 : leaveDays === 1 ? 1 : 0;
+  // - Leave bonus scales down from configurable freeLeaveBonusDays (default 2: 0->2, 1->1, >=2->0)
+  const freeBonusDays = getFreeLeaveBonusDays(settings);
+  const rawLeaveBonusDays = Math.max(0, freeBonusDays - leaveDays);
   const leaveBonusDays = isMonthCompleted ? rawLeaveBonusDays : 0;
   const leaveIncentive = isMonthCompleted
     ? Number((leaveBonusDays * perDaySalary).toFixed(2))
@@ -480,7 +536,7 @@ export function calculateMonthlySalary(
 
   const totalLeaveHolidayDays = leaveBonusDays + holidayWorkedDays;
   const leaveHolidayIncentive = Number((leaveIncentive + holidayWorkedSalary).toFixed(2));
-  const isLeaveIncentiveEligible = isMonthCompleted && leaveDays <= 1;
+  const isLeaveIncentiveEligible = isMonthCompleted && rawLeaveBonusDays > 0;
 
   // Early Incentive
   const isEarlyIncentiveManual = monthObj.salaryData?.earlyIncentiveManual !== undefined;
@@ -488,17 +544,18 @@ export function calculateMonthlySalary(
     ? monthObj.salaryData!.earlyIncentiveManual!
     : autoEarlyIncentive;
 
-  // Requirement: Bill Incentive: NUMBER (TYPE PANRA MARI) x 30 = TOTAL
+  // Requirement: Bill Incentive: NUMBER x configured billRate (default 30) = TOTAL
+  const billRate = getBillRate(settings);
   const billCount =
     typeof monthObj.salaryData?.billCount === 'number'
       ? monthObj.salaryData.billCount
       : typeof monthObj.billCount === 'number'
       ? monthObj.billCount
-      : typeof monthObj.salaryData?.billIncentiveManual === 'number'
-      ? Math.round(monthObj.salaryData.billIncentiveManual / 30)
+      : typeof monthObj.salaryData?.billIncentiveManual === 'number' && billRate > 0
+      ? Math.round(monthObj.salaryData.billIncentiveManual / billRate)
       : 0;
 
-  const billIncentive = billCount * 30;
+  const billIncentive = billCount * billRate;
   const autoBillCount = billCount;
   const autoBillIncentive = billIncentive;
 
@@ -509,7 +566,9 @@ export function calculateMonthlySalary(
   // Offset any shortage of standard duty time against total OT minutes for payable OT incentive:
   const netPayableOtMinutes = Math.max(0, totalOtMinutes - totalShortageMinutes);
   const otHoursDecimal = netPayableOtMinutes / 60;
-  const otIncentive = Number((otHoursDecimal * perHourRate * multiplier).toFixed(2));
+  const otIncentive = isOtRateManual
+    ? Number((otHoursDecimal * perHourRate).toFixed(2))
+    : Number((otHoursDecimal * perHourRate * multiplier).toFixed(2));
 
   // Earned Basic Salary (Fixed Monthly Basic Salary)
   // Requirement:
@@ -625,6 +684,8 @@ export function calculateMonthlySalary(
     perDaySalary,
     dailyDutyHoursDecimal,
     perHourRate,
+    autoPerHourRate,
+    isOtRateManual,
     loggedDaysCount,
     totalWorkedMinutes,
     totalWorkedFormatted: formatTotalMinutes(totalWorkedMinutes),

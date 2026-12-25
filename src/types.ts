@@ -34,6 +34,7 @@ export interface MonthSalaryData {
   otherDeduction?: number;       // Manual entry e.g. 0
   bankTransferAmount?: number;  // Optional month-level override
   targetSalary?: number;        // Optional monthly net salary goal e.g. 35000
+  otHourlyRateManual?: number;  // Optional manual OT rate per hour (₹/hr) for this month
 }
 
 export interface MonthData {
@@ -66,6 +67,12 @@ export interface SalarySettings {
   bankTransferMode?: 'basic' | 'fixed' | 'full'; // 'basic' = Transfer Basic Salary, 'fixed' = Fixed Amount, 'full' = Full Net
   timeFormat?: TimeFormat;     // '12h' (standard AM/PM) or '24h' (00:00 - 23:59)
   isDarkMode?: boolean;        // Dark / Night mode toggle
+  billRate?: number;           // ₹ per bill (default 30)
+  earlyStartCutoff?: string;   // 24h "HH:MM" start cutoff (default "09:30")
+  earlyEndCutoff?: string;     // 24h "HH:MM" end cutoff (default "18:30")
+  earlyBonusAmount?: number;   // Bonus ₹ when on-time & full shift (default 150)
+  latePenaltyAmount?: number;  // Penalty ₹ for late / early leave / half day (default 150)
+  freeLeaveBonusDays?: number; // Leave bonus days at 0 leaves (default 2)
 }
 
 export interface MonthSalaryCalculation {
@@ -84,6 +91,8 @@ export interface MonthSalaryCalculation {
   perDaySalary: number;
   dailyDutyHoursDecimal: number;
   perHourRate: number;
+  autoPerHourRate?: number;
+  isOtRateManual?: boolean;
   loggedDaysCount: number;
   totalWorkedMinutes: number;
   totalWorkedFormatted: string;

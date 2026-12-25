@@ -323,7 +323,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
               Yearly Summary &amp; Comparison
             </h2>
             <p className="text-xs text-slate-500 leading-snug break-words">
@@ -340,7 +340,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
             onClick={() => setActiveSubTab('yearly')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               activeSubTab === 'yearly'
-                ? 'bg-white text-indigo-700 shadow-2xs'
+                ? 'bg-white text-[#090D16] shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -352,7 +352,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
             onClick={() => setActiveSubTab('compare')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               activeSubTab === 'compare'
-                ? 'bg-white text-indigo-700 shadow-2xs'
+                ? 'bg-white text-[#090D16] shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -369,12 +369,12 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
         <>
           {/* 4 EQUAL ANNUAL KPI CARDS */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
-            <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 border border-slate-800 text-white rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
+            <div className="sb-hero-obsidian text-white rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
               <span className="text-xs font-semibold text-emerald-400">
                 {selectedYear} Net Salary
               </span>
               <div>
-                <div className="font-mono font-black text-xl sm:text-2xl text-emerald-400 tabular-nums leading-tight">
+                <div className="font-black text-xl sm:text-2xl text-emerald-400 tabular-nums leading-tight">
                   ₹{annual.totalNetSalary.toLocaleString()}
                 </div>
                 <span className="text-[11px] text-slate-300">
@@ -386,7 +386,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
             <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
               <span className="text-xs font-semibold text-slate-500">Gross Earnings</span>
               <div>
-                <div className="font-mono font-extrabold text-xl sm:text-2xl text-slate-900 tabular-nums leading-tight">
+                <div className="font-extrabold text-xl sm:text-2xl text-slate-900 tabular-nums leading-tight">
                   ₹{annual.totalEarnings.toLocaleString()}
                 </div>
                 <span className="text-[11px] text-slate-400">
@@ -398,7 +398,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
             <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
               <span className="text-xs font-semibold text-slate-500">OT &amp; Incentives</span>
               <div>
-                <div className="font-mono font-extrabold text-xl sm:text-2xl text-indigo-700 tabular-nums leading-tight">
+                <div className="font-extrabold text-xl sm:text-2xl text-[#090D16] tabular-nums leading-tight">
                   ₹{annual.totalIncentives.toLocaleString()}
                 </div>
                 <span className="text-[11px] text-slate-400">
@@ -410,7 +410,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
             <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
               <span className="text-xs font-semibold text-slate-500">Total Deductions</span>
               <div>
-                <div className="font-mono font-extrabold text-xl sm:text-2xl text-rose-700 tabular-nums leading-tight">
+                <div className="font-extrabold text-xl sm:text-2xl text-rose-700 tabular-nums leading-tight">
                   ₹{annual.totalDeductions.toLocaleString()}
                 </div>
                 <span className="text-[11px] text-slate-400">
@@ -424,25 +424,25 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
           <section className="bg-white border border-slate-200/85 rounded-2xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
             <div className="pt-1 sm:pt-0 sm:px-2 first:pt-0 first:sm:pl-0">
               <span className="text-xs text-slate-500 block">Total Present Days</span>
-              <span className="font-mono font-extrabold text-base sm:text-lg text-emerald-700 tabular-nums">
+              <span className="font-extrabold text-base sm:text-lg text-emerald-700 tabular-nums">
                 {annual.totalPresentDays} d
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
               <span className="text-xs text-slate-500 block">Total Worked Hours</span>
-              <span className="font-mono font-extrabold text-base sm:text-lg text-slate-900 tabular-nums">
+              <span className="font-extrabold text-base sm:text-lg text-slate-900 tabular-nums">
                 {formatTotalMinutes(annual.totalWorkedMinutes)}
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
               <span className="text-xs text-slate-500 block">Total OT Hours</span>
-              <span className="font-mono font-extrabold text-base sm:text-lg text-indigo-700 tabular-nums">
+              <span className="font-extrabold text-base sm:text-lg text-[#090D16] tabular-nums">
                 {formatTotalMinutes(annual.totalOtMinutes)}
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
               <span className="text-xs text-slate-500 block">Leaves / Half Days</span>
-              <span className="font-mono font-extrabold text-base sm:text-lg text-rose-700 tabular-nums">
+              <span className="font-extrabold text-base sm:text-lg text-rose-700 tabular-nums">
                 {annual.totalLeaveDays} L / {annual.totalHalfDays} H
               </span>
             </div>
@@ -452,7 +452,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
           <section className="bg-white border border-slate-200/85 rounded-2xl p-3.5 flex flex-col gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
               <div>
-                <h3 className="font-display text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900">
                   12-Month Net Salary Trend
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -460,8 +460,8 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                 </p>
               </div>
               {focusedMonthCalc && (
-                <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-slate-700">
-                  <span className="font-sans font-bold text-indigo-700">
+                <div className="flex items-center gap-2 text-xs tabular-nums text-slate-700">
+                  <span className="font-sans font-bold text-[#090D16]">
                     {formatMonthTitle(focusedMonthCalc.monthName)}
                   </span>
                   <span className="text-slate-300" aria-hidden="true">·</span>
@@ -480,7 +480,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectMonthAndOpen(selectedMonth, 'attendance')}
-                  className="mt-3 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="mt-3 px-4 py-2 rounded-xl sb-btn-primary text-xs font-bold transition-colors cursor-pointer"
                 >
                   Log Attendance Now
                 </button>
@@ -529,8 +529,8 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                             rx="6"
                             className={
                               isFocused
-                                ? 'fill-indigo-600'
-                                : 'fill-indigo-300 hover:fill-indigo-500 transition-colors'
+                                ? 'fill-[#090D16]'
+                                : 'fill-slate-300 hover:fill-[#090D16] transition-colors'
                             }
                           />
                         ) : (
@@ -550,8 +550,8 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                             x={xCenter}
                             y={Math.max(18, barY - 6)}
                             textAnchor="middle"
-                            className={`text-[10px] font-mono ${
-                              isFocused ? 'fill-indigo-700 font-bold' : 'fill-slate-500'
+                            className={`text-[10px] ${
+                              isFocused ? 'fill-emerald-600 font-bold' : 'fill-slate-500'
                             }`}
                           >
                             {formatCurrencyCompact(c.netSalary)}
@@ -565,7 +565,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                           textAnchor="middle"
                           className={`text-[11px] font-sans ${
                             isFocused
-                              ? 'fill-indigo-700 font-bold'
+                              ? 'fill-emerald-600 font-bold'
                               : hasData
                               ? 'fill-slate-700 font-semibold'
                               : 'fill-slate-400'
@@ -596,7 +596,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                       <span className="text-slate-300" aria-hidden="true">·</span>
                       <span>
                         Top OT:{' '}
-                        <strong className="text-indigo-700">
+                        <strong className="text-[#090D16]">
                           {formatMonthTitle(annual.highestOtMonth.monthName)} (
                           {annual.highestOtMonth.totalOtFormatted})
                         </strong>
@@ -607,7 +607,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectMonthAndOpen(focusedBarMonth, 'salary')}
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer whitespace-nowrap"
+                  className="text-xs font-semibold text-emerald-600 hover:text-emerald-800 cursor-pointer whitespace-nowrap"
                 >
                   Open {formatMonthShort(focusedBarMonth)} Salary →
                 </button>
@@ -619,8 +619,8 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
           <section className="bg-white border border-slate-200/85 rounded-2xl overflow-hidden">
             <div className="px-3.5 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-indigo-600" />
-                <h3 className="font-display text-sm font-bold text-slate-900">
+                <CalendarDays className="w-4 h-4 text-emerald-600" />
+                <h3 className="text-sm font-bold text-slate-900">
                   Month-by-Month Ledger
                 </h3>
               </div>
@@ -651,42 +651,42 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                         onClick={() => onSelectMonthAndOpen(c.monthName, 'salary')}
                         className={`cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-indigo-50/50 hover:bg-indigo-50'
+                            ? 'bg-emerald-50/50 hover:bg-emerald-50/80'
                             : 'hover:bg-slate-50'
                         }`}
                       >
                         <td className="py-2.5 px-3.5 font-semibold text-slate-900 whitespace-nowrap">
                           {formatMonthTitle(c.monthName)}
                           {isSelected && (
-                            <span className="ml-1.5 text-[10px] font-normal text-indigo-600">
+                            <span className="ml-1.5 text-[10px] font-normal text-emerald-600">
                               (Current)
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                        <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-700 whitespace-nowrap">
                           {isActiveRow ? `${c.presentDays}d` : '—'}
                         </td>
                         <td
-                          className={`py-2.5 px-2.5 text-right font-mono tabular-nums whitespace-nowrap ${
+                          className={`py-2.5 px-2.5 text-right tabular-nums whitespace-nowrap ${
                             c.leaveDays > 0 ? 'text-rose-700 font-semibold' : 'text-slate-500'
                           }`}
                         >
                           {isActiveRow ? `${c.leaveDays}d` : '—'}
                         </td>
-                        <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                        <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-700 whitespace-nowrap">
                           {c.totalWorkedMinutes > 0 ? c.totalWorkedFormatted : '—'}
                         </td>
-                        <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-indigo-700 whitespace-nowrap">
+                        <td className="py-2.5 px-2.5 text-right tabular-nums text-[#090D16] whitespace-nowrap">
                           {c.totalOtMinutes > 0 ? c.totalOtFormatted : '—'}
                         </td>
-                        <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-slate-800 whitespace-nowrap">
+                        <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-800 whitespace-nowrap">
                           {c.totalEarnings > 0 ? `₹${c.totalEarnings.toLocaleString()}` : '—'}
                         </td>
-                        <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-rose-700 whitespace-nowrap">
+                        <td className="py-2.5 px-2.5 text-right tabular-nums text-rose-700 whitespace-nowrap">
                           {c.totalDeductions > 0 ? `₹${c.totalDeductions.toLocaleString()}` : '—'}
                         </td>
                         <td
-                          className={`py-2.5 px-3.5 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                          className={`py-2.5 px-3.5 text-right font-bold tabular-nums whitespace-nowrap ${
                             c.netSalary > 0 ? 'text-emerald-700' : 'text-slate-400'
                           }`}
                         >
@@ -699,25 +699,25 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                 <tfoot>
                   <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-xs">
                     <td className="py-2.5 px-3.5 text-slate-900">Annual Total</td>
-                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-900 whitespace-nowrap">
                       {annual.totalPresentDays}d
                     </td>
-                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-rose-700 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 text-right tabular-nums text-rose-700 whitespace-nowrap">
                       {annual.totalLeaveDays}d
                     </td>
-                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-900 whitespace-nowrap">
                       {formatTotalMinutes(annual.totalWorkedMinutes)}
                     </td>
-                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-indigo-700 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 text-right tabular-nums text-[#090D16] whitespace-nowrap">
                       {formatTotalMinutes(annual.totalOtMinutes)}
                     </td>
-                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-900 whitespace-nowrap">
                       ₹{annual.totalEarnings.toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-rose-700 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 text-right tabular-nums text-rose-700 whitespace-nowrap">
                       ₹{annual.totalDeductions.toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3.5 text-right font-mono font-extrabold tabular-nums text-emerald-700 whitespace-nowrap">
+                    <td className="py-2.5 px-3.5 text-right font-extrabold tabular-nums text-emerald-700 whitespace-nowrap">
                       ₹{annual.totalNetSalary.toLocaleString()}
                     </td>
                   </tr>
@@ -746,7 +746,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                 id="compare-month-a"
                 value={monthA}
                 onChange={(e) => setMonthA(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 hover:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl text-xs font-bold text-slate-900 outline-none cursor-pointer"
+                className="w-full px-3 py-2 bg-slate-50 hover:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-bold text-slate-900 outline-none cursor-pointer"
               >
                 {MONTHS.map((m) => (
                   <option key={m} value={m}>
@@ -762,7 +762,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                 setMonthA(monthB);
                 setMonthB(monthA);
               }}
-              className="self-center sm:mt-5 w-9 h-9 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="self-center sm:mt-5 w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-100 text-slate-700 hover:text-[#090D16] border border-slate-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
               title="Swap months"
               aria-label="Swap Month A and Month B"
             >
@@ -780,7 +780,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                 id="compare-month-b"
                 value={monthB}
                 onChange={(e) => setMonthB(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 hover:bg-white border border-slate-200 focus:border-indigo-500 rounded-xl text-xs font-bold text-slate-900 outline-none cursor-pointer"
+                className="w-full px-3 py-2 bg-slate-50 hover:bg-white border border-slate-200 focus:border-[#090D16] rounded-xl text-xs font-bold text-slate-900 outline-none cursor-pointer"
               >
                 {MONTHS.map((m) => (
                   <option key={m} value={m}>
@@ -797,7 +797,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
               <span className="text-xs font-semibold text-slate-500">
                 {formatMonthTitle(monthA)} Net Pay
               </span>
-              <div className="font-mono font-extrabold text-xl sm:text-2xl text-slate-900 tabular-nums">
+              <div className="font-extrabold text-xl sm:text-2xl text-slate-900 tabular-nums">
                 ₹{calcA.netSalary.toLocaleString()}
               </div>
               <span className="text-[11px] text-slate-400">
@@ -809,7 +809,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
               <span className="text-xs font-semibold text-slate-500">
                 {formatMonthTitle(monthB)} Net Pay
               </span>
-              <div className="font-mono font-extrabold text-xl sm:text-2xl text-indigo-700 tabular-nums">
+              <div className="font-extrabold text-xl sm:text-2xl text-[#090D16] tabular-nums">
                 ₹{calcB.netSalary.toLocaleString()}
               </div>
               <span className="text-[11px] text-slate-400">
@@ -817,12 +817,12 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
               </span>
             </div>
 
-            <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 border border-slate-800 text-white rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
+            <div className="sb-hero-obsidian text-white rounded-2xl p-3.5 flex flex-col justify-between gap-1.5 h-full">
               <span className="text-xs font-semibold text-slate-300">
                 Net Change ({formatMonthShort(monthB)} vs {formatMonthShort(monthA)})
               </span>
               <div
-                className={`font-mono font-black text-xl sm:text-2xl tabular-nums inline-flex items-center gap-1.5 ${
+                className={`font-black text-xl sm:text-2xl tabular-nums inline-flex items-center gap-1.5 ${
                   netDiff > 0
                     ? 'text-emerald-400'
                     : netDiff < 0
@@ -853,7 +853,7 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
           {/* SIDE-BY-SIDE METRICS TABLE */}
           <section className="bg-white border border-slate-200/85 rounded-2xl overflow-hidden">
             <div className="px-3.5 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900">
                 Detailed Comparison: {formatMonthTitle(monthA)} vs {formatMonthTitle(monthB)}
               </h3>
               <span className="text-xs text-slate-400">
@@ -881,19 +881,19 @@ export const YearlyComparisonView: React.FC<YearlyComparisonViewProps> = ({
                     return (
                       <tr
                         key={row.label}
-                        className={row.highlight ? 'bg-indigo-50/40 font-bold' : 'hover:bg-slate-50/80'}
+                        className={row.highlight ? 'bg-slate-50/90 font-bold' : 'hover:bg-slate-50/80'}
                       >
                         <td className="py-2.5 px-3.5 font-semibold text-slate-800 whitespace-nowrap">
                           {row.label}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right tabular-nums text-slate-700 whitespace-nowrap">
                           {row.valA}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-900 font-semibold whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right tabular-nums text-slate-900 font-semibold whitespace-nowrap">
                           {row.valB}
                         </td>
                         <td
-                          className={`py-2.5 px-3.5 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                          className={`py-2.5 px-3.5 text-right font-bold tabular-nums whitespace-nowrap ${
                             isGood
                               ? 'text-emerald-700'
                               : isBad

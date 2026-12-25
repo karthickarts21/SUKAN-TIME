@@ -17,45 +17,24 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   onChangeTab,
   subViewOrigin = 'profile',
-  loggedDaysCount = 0,
 }) => {
   const effectiveActiveTab: MobileTab = SUB_VIEW_TABS.includes(activeTab)
     ? subViewOrigin
     : activeTab;
 
   const tabs = [
-    {
-      id: 'home' as MobileTab,
-      label: 'Home',
-      icon: Home,
-      badge: null,
-    },
-    {
-      id: 'attendance' as MobileTab,
-      label: 'Attendance',
-      icon: Clock,
-      badge: null,
-    },
-    {
-      id: 'monthLog' as MobileTab,
-      label: 'Month Log',
-      icon: CalendarDays,
-      badge: loggedDaysCount > 0 ? `${loggedDaysCount}d` : null,
-    },
-    {
-      id: 'profile' as MobileTab,
-      label: 'Profile',
-      icon: User,
-      badge: null,
-    },
+    { id: 'home' as MobileTab, label: 'Home', icon: Home },
+    { id: 'attendance' as MobileTab, label: 'Daily', icon: Clock },
+    { id: 'monthLog' as MobileTab, label: 'Log', icon: CalendarDays },
+    { id: 'profile' as MobileTab, label: 'Profile', icon: User },
   ];
 
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] px-2.5 py-1.5 xl:hidden pb-[max(0.45rem,env(safe-area-inset-bottom))]"
+      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 px-3 pt-1 pb-[max(0.45rem,env(safe-area-inset-bottom))] xl:hidden"
       aria-label="Mobile Bottom Navigation"
     >
-      <div className="grid grid-cols-4 gap-1.5 max-w-lg mx-auto">
+      <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = effectiveActiveTab === tab.id;
@@ -69,33 +48,24 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 onChangeTab(tab.id);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`relative min-h-[44px] py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all duration-150 cursor-pointer select-none active:scale-95 ${
-                isActive
-                  ? 'text-indigo-600 font-bold bg-indigo-50/90'
-                  : 'text-slate-500 font-medium hover:text-slate-900 hover:bg-slate-50'
+              className={`relative min-h-[46px] py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer select-none active:scale-[0.96] ${
+                isActive ? 'text-[#090D16]' : 'text-slate-400 hover:text-slate-700'
               }`}
             >
-              <div className="relative">
-                <Icon
-                  className={`w-[18px] h-[18px] transition-transform duration-150 ${
-                    isActive ? 'scale-105 text-indigo-600 stroke-[2.25]' : 'stroke-[1.75]'
-                  }`}
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2.5px] rounded-full bg-emerald-600"
                 />
-                {tab.badge && (
-                  <span
-                    className={`absolute -top-1.5 -right-3 text-[8px] font-bold px-1 py-0.2 rounded-full leading-tight font-mono ${
-                      isActive
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </div>
+              )}
+              <Icon
+                className={`w-[19px] h-[19px] ${
+                  isActive ? 'text-[#090D16] stroke-[2.25]' : 'stroke-[1.7]'
+                }`}
+              />
               <span
-                className={`text-[10px] tracking-tight leading-none whitespace-nowrap ${
-                  isActive ? 'font-bold text-indigo-700' : 'font-medium text-slate-500'
+                className={`text-[10.5px] tracking-tight leading-none whitespace-nowrap ${
+                  isActive ? 'font-bold text-[#090D16]' : 'font-medium text-slate-500'
                 }`}
               >
                 {tab.label}
@@ -107,4 +77,3 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     </nav>
   );
 };
-

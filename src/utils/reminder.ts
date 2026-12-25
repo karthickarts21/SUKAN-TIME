@@ -80,31 +80,95 @@ export async function requestBrowserNotificationPermission(): Promise<
   }
 }
 
-export function playSoftReminderChime(): void {
+let activeAudioCtx: AudioContext | null = null;
+let activeStopTimer: number | null = null;
+
+export function stopReminderSound(): void {
+  if (activeStopTimer !== null) {
+    window.clearTimeout(activeStopTimer);
+    activeStopTimer = null;
+  }
+  if (activeAudioCtx) {
+    try {
+      activeAudioCtx.close().catch(() => {});
+    } catch {
+      // Ignore close error
+    }
+    activeAudioCtx = null;
+  }
+}
+
+export function playSoftReminderChime(durationMs = 6000): void {
   if (typeof window === 'undefined') return;
+  stopReminderSound();
+  try {
+    // Gentle vibration alert on supported mobile devices
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([260, 140, 260, 140, 320, 200, 260, 140, 360]);
+    }
+  } catch {
+    // Ignore vibration errors
+  }
+
   try {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
+    activeAudioCtx = ctx;
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
     const now = ctx.currentTime;
+    const totalSeconds = Math.max(5, Math.min(7, durationMs / 1000));
+    const notes = [587.33, 739.99, 880, 1174.66]; // D5 - F#5 - A5 - D6 pleasant chime triad
+    const phraseInterval = 1.5;
+    const phraseCount = Math.ceil(totalSeconds / phraseInterval);
 
-    const osc1 = ctx.createOscillator();
-    const gain1 = ctx.createGain();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(660, now);
-    osc1.frequency.exponentialRampToValueAtTime(880, now + 0.16);
-    gain1.gain.setValueAtTime(0.08, now);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-    osc1.connect(gain1);
-    gain1.connect(ctx.destination);
-    osc1.start(now);
-    osc1.stop(now + 0.44);
+    for (let p = 0; p < phraseCount; p++) {
+      const phraseStart = now + p * phraseInterval;
+      if (phraseStart >= now + totalSeconds) break;
 
-    setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, 600);
+      notes.forEach((freq, idx) => {
+        const noteStart = phraseStart + idx * 0.14;
+        if (noteStart >= now + totalSeconds) return;
+        const noteDur = idx === notes.length - 1 ? 0.65 : 0.34;
+
+        const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, noteStart);
+
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, noteStart);
+
+        const overtoneGain = ctx.createGain();
+        overtoneGain.gain.setValueAtTime(0.025, noteStart);
+
+        gain.gain.setValueAtTime(0.0001, noteStart);
+        gain.gain.linearRampToValueAtTime(0.14, noteStart + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0008, noteStart + noteDur);
+
+        osc.connect(gain);
+        overtone.connect(overtoneGain);
+        overtoneGain.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(noteStart);
+        overtone.start(noteStart);
+        osc.stop(noteStart + noteDur + 0.05);
+        overtone.stop(noteStart + noteDur + 0.05);
+      });
+    }
+
+    activeStopTimer = window.setTimeout(() => {
+      stopReminderSound();
+    }, totalSeconds * 1000 + 400);
   } catch {
     // Ignore autoplay restriction errors silently
   }

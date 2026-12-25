@@ -148,6 +148,14 @@ export async function getUserSalarySettings(
         defaultOtherDeduction: data.defaultOtherDeduction ?? 0,
         bankTransferAmount: data.bankTransferAmount ?? 25000,
         bankTransferMode: data.bankTransferMode ?? 'basic',
+        timeFormat: data.timeFormat === '24h' ? '24h' : '12h',
+        isDarkMode: Boolean(data.isDarkMode),
+        billRate: typeof data.billRate === 'number' ? data.billRate : 30,
+        earlyStartCutoff: typeof data.earlyStartCutoff === 'string' ? data.earlyStartCutoff : '09:30',
+        earlyEndCutoff: typeof data.earlyEndCutoff === 'string' ? data.earlyEndCutoff : '18:30',
+        earlyBonusAmount: typeof data.earlyBonusAmount === 'number' ? data.earlyBonusAmount : 150,
+        latePenaltyAmount: typeof data.latePenaltyAmount === 'number' ? data.latePenaltyAmount : 150,
+        freeLeaveBonusDays: typeof data.freeLeaveBonusDays === 'number' ? data.freeLeaveBonusDays : 2,
       };
     }
     return null;
@@ -403,6 +411,14 @@ export function subscribeToSalarySettings(
           defaultOtherDeduction: data.defaultOtherDeduction ?? 0,
           bankTransferAmount: data.bankTransferAmount ?? 25000,
           bankTransferMode: data.bankTransferMode ?? 'basic',
+          timeFormat: data.timeFormat === '24h' ? '24h' : '12h',
+          isDarkMode: Boolean(data.isDarkMode),
+          billRate: typeof data.billRate === 'number' ? data.billRate : 30,
+          earlyStartCutoff: typeof data.earlyStartCutoff === 'string' ? data.earlyStartCutoff : '09:30',
+          earlyEndCutoff: typeof data.earlyEndCutoff === 'string' ? data.earlyEndCutoff : '18:30',
+          earlyBonusAmount: typeof data.earlyBonusAmount === 'number' ? data.earlyBonusAmount : 150,
+          latePenaltyAmount: typeof data.latePenaltyAmount === 'number' ? data.latePenaltyAmount : 150,
+          freeLeaveBonusDays: typeof data.freeLeaveBonusDays === 'number' ? data.freeLeaveBonusDays : 2,
         };
         onUpdate(settings);
       }

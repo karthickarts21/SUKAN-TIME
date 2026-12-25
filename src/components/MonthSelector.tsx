@@ -14,7 +14,7 @@ export const MonthSelector: React.FC<MonthSelectorProps> = ({
 }) => {
   return (
     <nav className="w-full my-4 overflow-x-auto pb-1" aria-label="Month Navigation">
-      <div className="flex items-center gap-1 p-1 bg-neutral-100/90 rounded-xl min-w-max border border-neutral-200/70">
+      <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl min-w-max border border-slate-200/75">
         {MONTHS.map((month) => {
           const isSelected = month === selectedMonth;
           const hasData = monthsWithData.includes(month);
@@ -26,15 +26,15 @@ export const MonthSelector: React.FC<MonthSelectorProps> = ({
               onClick={() => onSelectMonth(month)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 isSelected
-                  ? 'bg-white text-neutral-900 shadow-xs font-bold'
-                  : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60'
+                  ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/70 font-bold'
+                  : 'text-slate-500 hover:text-slate-900 hover:bg-white/60'
               }`}
             >
               <span>{month.slice(0, 3)}</span>
               {hasData && (
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    isSelected ? 'bg-neutral-900' : 'bg-emerald-600'
+                    isSelected ? 'bg-emerald-500' : 'bg-slate-400'
                   }`}
                   title={`${month} has saved entries`}
                 />

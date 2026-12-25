@@ -341,4 +341,50 @@ export function saveExpenseClaims(items: ExpenseClaimItem[]): void {
   }
 }
 
+export interface SalaryBroBackupPayload {
+  app: 'SalaryBro';
+  version: number;
+  exportedAt: string;
+  storage: AppStorage;
+  salarySettings?: Record<string, any>;
+  advanceLoans: AdvanceLoanItem[];
+  expenses: ExpenseClaimItem[];
+}
 
+export function buildFullBackupPayload(params: {
+  storage: AppStorage;
+  salarySettings: Record<string, any>;
+  advanceLoans: AdvanceLoanItem[];
+  expenses: ExpenseClaimItem[];
+}): SalaryBroBackupPayload {
+  return {
+    app: 'SalaryBro',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    storage: params.storage,
+    salarySettings: params.salarySettings,
+    advanceLoans: params.advanceLoans,
+    expenses: params.expenses,
+  };
+}
+
+export function parseFullBackupPayload(rawText: string): SalaryBroBackupPayload | null {
+  try {
+    const parsed = JSON.parse(rawText);
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!parsed.storage || typeof parsed.storage !== 'object' || !parsed.storage.months) {
+      return null;
+    }
+    return {
+      app: 'SalaryBro',
+      version: typeof parsed.version === 'number' ? parsed.version : 1,
+      exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+      storage: parsed.storage as AppStorage,
+      salarySettings: parsed.salarySettings && typeof parsed.salarySettings === 'object' ? parsed.salarySettings : undefined,
+      advanceLoans: Array.isArray(parsed.advanceLoans) ? parsed.advanceLoans : [],
+      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+    };
+  } catch {
+    return null;
+  }
+}

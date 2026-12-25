@@ -137,23 +137,25 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-[88vw] max-w-sm h-full bg-white border-l border-slate-200/90 shadow-2xl flex flex-col overflow-hidden"
+        className="w-[88vw] max-w-sm h-full bg-white border-l border-slate-200/90 shadow-2xl flex flex-col overflow-hidden sb-slide-in-right"
         onClick={(e) => e.stopPropagation()}
       >
         {/* TOP DRAWER HEADER */}
-        <div className="px-4 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0 bg-slate-50/70">
+        <div className="px-4 py-3.5 sb-hero-obsidian text-white flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/logo.png"
-              alt="SalaryBro Logo"
-              className="w-7 h-7 object-contain shrink-0"
-            />
+            <div className="w-9 h-9 rounded-xl bg-white/10 ring-1 ring-white/15 flex items-center justify-center shrink-0">
+              <img
+                src="/logo.png"
+                alt="SalaryBro Logo"
+                className="w-6 h-6 object-contain"
+              />
+            </div>
             <div className="min-w-0">
-              <h2 className="font-display text-base font-bold text-slate-900 leading-none">
-                SalaryBro Menu
+              <h2 className="font-display text-base font-bold text-white leading-none tracking-tight">
+                SalaryBro
               </h2>
-              <p className="text-[11px] text-slate-500 mt-1 break-words leading-snug">
-                Navigation &amp; daily time reminder
+              <p className="text-[11px] text-slate-300 mt-1 break-words leading-snug">
+                Navigation &amp; daily reminder
               </p>
             </div>
           </div>
@@ -161,7 +163,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200/90 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 ring-1 ring-white/15 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
             aria-label="Close Menu"
           >
             <X className="w-4 h-4" />
@@ -171,14 +173,14 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
         {/* SCROLLABLE BODY */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* 1. DAILY 7:30 PM TIME UPDATE NOTIFICATION CARD */}
-          <section className="rounded-2xl border border-indigo-200/80 bg-indigo-50/55 p-3.5 space-y-3">
+          <section className="sb-card rounded-2xl p-3.5 space-y-3">
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex items-start gap-2.5 min-w-0">
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                     reminderConfig.enabled
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-white text-slate-400 border-slate-200'
+                      ? 'bg-slate-900 text-emerald-400 border-slate-900'
+                      : 'bg-slate-50 text-slate-400 border-slate-200'
                   }`}
                 >
                   {reminderConfig.enabled ? (
@@ -191,9 +193,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words">
                     Daily Time Update Alert
                   </h3>
-                  <p className="text-[11px] text-slate-600 mt-0.5 leading-snug break-words">
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug break-words">
                     {reminderConfig.enabled
-                      ? `Daily at ${formattedReminderTime} — "Time update pannu"`
+                      ? `Daily at ${formattedReminderTime} · 6s sound alert`
                       : 'Reminder paused'}
                   </p>
                 </div>
@@ -205,7 +207,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 aria-checked={reminderConfig.enabled}
                 onClick={handleToggleReminder}
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                  reminderConfig.enabled ? 'bg-indigo-600' : 'bg-slate-300'
+                  reminderConfig.enabled ? 'bg-slate-900' : 'bg-slate-300'
                 }`}
                 aria-label="Toggle Daily 7:30 PM Time Update Notification"
               >
@@ -218,14 +220,14 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             </div>
 
             {/* REMINDER TIME PICKER + TEST BUTTON */}
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-indigo-200/60">
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+            <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
                 <span>Time:</span>
                 <input
                   type="time"
                   value={formatTimeInputValue(reminderConfig.hour, reminderConfig.minute)}
                   onChange={(e) => handleTimeChange(e.target.value)}
-                  className="px-2 py-1 rounded-lg bg-white border border-indigo-200 font-mono text-xs font-bold text-slate-900 outline-none focus:border-indigo-500"
+                  className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 font-mono text-xs font-bold text-slate-900 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
                   aria-label="Daily reminder time"
                 />
               </label>
@@ -236,10 +238,10 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   onTestReminder();
                   onClose();
                 }}
-                className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200/90 text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-200 text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 shrink-0"
               >
                 <Bell className="w-3 h-3" />
-                <span>Test Alert</span>
+                <span>Test 6s Sound</span>
               </button>
             </div>
 
@@ -248,9 +250,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               <button
                 type="button"
                 onClick={onRequestNotificationPermission}
-                className="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
-                <BellRing className="w-3.5 h-3.5" />
+                <BellRing className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Allow Phone / Browser Notifications</span>
               </button>
             )}
@@ -272,11 +274,11 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           </section>
 
           {/* 2. NAVIGATION LINKS */}
-          <section className="space-y-1">
-            <h3 className="px-2 text-[11px] font-bold text-slate-500">
+          <section className="space-y-1.5">
+            <h3 className="px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
               Pages &amp; Tools
             </h3>
-            <div className="space-y-1">
+            <div className="sb-card rounded-2xl divide-y divide-slate-100 overflow-hidden">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -285,28 +287,24 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleNavClick(item.id, item.origin)}
-                    className={`w-full px-2.5 py-2.5 rounded-xl transition-colors flex items-center justify-between gap-2.5 text-left cursor-pointer ${
+                    className={`w-full px-3 py-2.5 transition-colors flex items-center justify-between gap-2.5 text-left cursor-pointer ${
                       isActive
-                        ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80'
-                        : 'hover:bg-slate-50 text-slate-700 border border-transparent'
+                        ? 'bg-slate-900/[0.04] text-slate-900'
+                        : 'hover:bg-slate-50/80 text-slate-700'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
                         className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
                           isActive
-                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            ? 'bg-slate-900 text-emerald-400 border-slate-900'
                             : 'bg-slate-50 text-slate-600 border-slate-200/80'
                         }`}
                       >
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <span
-                          className={`block text-xs font-bold leading-snug break-words ${
-                            isActive ? 'text-indigo-800' : 'text-slate-900'
-                          }`}
-                        >
+                        <span className="block text-xs font-semibold leading-snug break-words text-slate-900">
                           {item.label}
                         </span>
                         <span className="block text-[11px] text-slate-500 leading-snug break-words">
@@ -316,7 +314,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     </div>
                     <ChevronRight
                       className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-indigo-500' : 'text-slate-300'
+                        isActive ? 'text-slate-900' : 'text-slate-300'
                       }`}
                     />
                   </button>
@@ -326,8 +324,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           </section>
 
           {/* 3. QUICK ACTIONS */}
-          <section className="space-y-1.5 pt-2 border-t border-slate-100">
-            <h3 className="px-2 text-[11px] font-bold text-slate-500">
+          <section className="space-y-2 pt-1">
+            <h3 className="px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
               Quick Actions
             </h3>
             <div className="grid grid-cols-2 gap-2">
@@ -337,9 +335,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   onClose();
                   onOpenSettings();
                 }}
-                className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/85 hover:border-indigo-200 text-left transition-colors cursor-pointer flex items-center gap-2"
+                className="p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-left transition-colors cursor-pointer flex items-center gap-2"
               >
-                <Sliders className="w-4 h-4 text-indigo-600 shrink-0" />
+                <Sliders className="w-4 h-4 text-slate-700 shrink-0" />
                 <span className="text-xs font-semibold text-slate-800 leading-snug break-words">
                   Salary Settings
                 </span>
@@ -351,7 +349,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   onClose();
                   onOpenSalarySlip();
                 }}
-                className="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/85 hover:border-indigo-200 text-left transition-colors cursor-pointer flex items-center gap-2"
+                className="p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-left transition-colors cursor-pointer flex items-center gap-2"
               >
                 <Receipt className="w-4 h-4 text-slate-700 shrink-0" />
                 <span className="text-xs font-semibold text-slate-800 leading-snug break-words">
@@ -365,7 +363,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   onClose();
                   onExportPdf();
                 }}
-                className="p-2.5 rounded-xl bg-slate-50 hover:bg-rose-50 border border-slate-200/85 hover:border-rose-200 text-left transition-colors cursor-pointer flex items-center gap-2"
+                className="p-2.5 rounded-xl bg-white hover:bg-rose-50/70 border border-slate-200/90 hover:border-rose-200 text-left transition-colors cursor-pointer flex items-center gap-2"
               >
                 <FileText className="w-4 h-4 text-rose-600 shrink-0" />
                 <span className="text-xs font-semibold text-slate-800 leading-snug break-words">
@@ -379,7 +377,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   onClose();
                   onExportExcel();
                 }}
-                className="p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/85 hover:border-emerald-200 text-left transition-colors cursor-pointer flex items-center gap-2"
+                className="p-2.5 rounded-xl bg-white hover:bg-emerald-50/70 border border-slate-200/90 hover:border-emerald-200 text-left transition-colors cursor-pointer flex items-center gap-2"
               >
                 <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span className="text-xs font-semibold text-slate-800 leading-snug break-words">
@@ -396,9 +394,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               }}
               className="w-full mt-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
             >
-              <User className="w-3.5 h-3.5" />
+              <User className="w-3.5 h-3.5 text-emerald-400" />
               <span className="break-all leading-snug">
-                {currentUser?.email ? `Account · ${currentUser.email}` : 'Sign In / Cloud Sync'}
+                {currentUser?.email ? `Account · ${currentUser.email}` : 'Sign In / Account'}
               </span>
             </button>
           </section>
