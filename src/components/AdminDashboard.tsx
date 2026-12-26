@@ -1,0 +1,1633 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { User as FirebaseUser } from 'firebase/auth';
+import * as XLSX from 'xlsx';
+import {
+  ArrowLeft,
+  Building2,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Copy,
+  Edit3,
+  Eye,
+  FileSpreadsheet,
+  FileText,
+  List,
+  Loader2,
+  MailCheck,
+  Phone,
+  Receipt,
+  RefreshCw,
+  Search,
+  Share2,
+  ShieldCheck,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import {
+  AdminStaffSummary,
+  AdvanceLoanItem,
+  AllMonthsData,
+  DayRecord,
+  ExpenseClaimItem,
+  MonthData,
+  SalarySettings,
+} from '../types';
+import {
+  checkAdminDocAccess,
+  fetchAllStaffSummaries,
+  fetchStaffFullDetail,
+  saveUserSalarySettings,
+  sendVerificationToCurrentUser,
+  updateStaffProfileByAdmin,
+} from '../services/firebase';
+import { calculateMonthlySalary } from '../utils/salaryCalculator';
+import { createEmptyTimeEntry, getAdvanceLoanRemaining, MONTHS } from '../utils/storage';
+import { exportMonthPdfReport, exportSalarySlipPdf, shareSalarySlip } from '../utils/pdfExporter';
+import { exportMonthExcelReport } from '../utils/excelExporter';
+import { SalarySlipModal } from './SalarySlipModal';
+
+interface AdminDashboardProps {
+  currentUser: FirebaseUser | null;
+  selectedMonth: string;
+  selectedYear: number;
+  onChangeMonth: (month: string, year?: number) => void;
+  onBack?: () => void;
+}
+
+type StaffFilter = 'all' | 'active' | 'inactive' | 'leaves';
+
+function formatMonthTitle(month: string): string {
+  if (!month) return '';
+  return month.charAt(0).toUpperCase() + month.slice(1).toLowerCase();
+}
+
+function getStaffDisplayName(profile: AdminStaffSummary['profile']): string {
+  if (profile.displayName && profile.displayName.trim()) return profile.displayName.trim();
+  if (profile.email) return profile.email.split('@')[0];
+  return profile.uid.slice(0, 10);
+}
+
+function getAvatarLetter(profile: AdminStaffSummary['profile']): string {
+  return (getStaffDisplayName(profile)[0] || 'S').toUpperCase();
+}
+
+function createEmptyMonth(): MonthData {
+  return {
+    date: new Date().toISOString().split('T')[0],
+    sections: [
+      createEmptyTimeEntry(0),
+      createEmptyTimeEntry(1),
+      createEmptyTimeEntry(2),
+      createEmptyTimeEntry(3),
+    ],
+    dailyEntries: {},
+    dailyNotes: {},
+    manualHolidays: [],
+    manualLeaves: [],
+    manualHalfDays: [],
+    billCount: 0,
+    salaryData: {},
+  };
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  currentUser,
+  selectedMonth,
+  selectedYear,
+  onChangeMonth,
+  onBack,
+}) => {
+  const [staffList, setStaffList] = useState<AdminStaffSummary[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [errorState, setErrorState] = useState<'none' | 'permission' | 'error'>('none');
+  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [verificationSent, setVerificationSent] = useState<boolean>(false);
+  const [isSendingVerify, setIsSendingVerify] = useState<boolean>(false);
+  const [verifyFeedback, setVerifyFeedback] = useState<{
+    type: 'success' | 'warning' | 'error';
+    text: string;
+  } | null>(null);
+  const [verifyCooldown, setVerifyCooldown] = useState<number>(0);
+  const [copiedUid, setCopiedUid] = useState<boolean>(false);
+  const [toastMsg, setToastMsg] = useState<string>('');
+
+  useEffect(() => {
+    if (verifyCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setVerifyCooldown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [verifyCooldown]);
+
+  // Filters & view mode (Table default on PC, Cards default on mobile)
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [departmentFilter, setDepartmentFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<StaffFilter>('all');
+  const hasToggledViewRef = useRef(false);
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>(() => {
+    if (typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches) {
+      return 'table';
+    }
+    return 'cards';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => {
+      if (!hasToggledViewRef.current) setViewMode(e.matches ? 'table' : 'cards');
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Selected staff detail view
+  const [activeStaff, setActiveStaff] = useState<AdminStaffSummary | null>(null);
+  const [detailLoading, setDetailLoading] = useState<boolean>(false);
+  const [detailMonthName, setDetailMonthName] = useState<string>(selectedMonth);
+  const [detailData, setDetailData] = useState<{
+    settings: SalarySettings;
+    months: AllMonthsData;
+    loans: AdvanceLoanItem[];
+    expenses: ExpenseClaimItem[];
+  } | null>(null);
+
+  // Slip modal for selected staff
+  const [slipTarget, setSlipTarget] = useState<{
+    monthName: string;
+    monthData: MonthData;
+    settings: SalarySettings;
+  } | null>(null);
+
+  // Edit staff profile & pay rules modal
+  const [editingStaff, setEditingStaff] = useState<AdminStaffSummary | null>(null);
+  const [editForm, setEditForm] = useState({
+    displayName: '',
+    phone: '',
+    department: '',
+    designation: '',
+    isActive: true,
+    basicSalary: '25000',
+    dailyDutyHours: '08:30',
+    weeklyOff: 'Sunday',
+    defaultPf: '1800',
+    defaultEsi: '500',
+    billRate: '30',
+    bankTransferMode: 'basic' as 'basic' | 'fixed' | 'full',
+    bankTransferAmount: '25000',
+  });
+  const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 3200);
+  };
+
+  const loadStaff = useCallback(async () => {
+    if (!currentUser) return;
+    setIsLoading(true);
+    setErrorState('none');
+    setErrorMessage('');
+    try {
+      // Check trusted /admins/{uid} doc or verified email before running the collection list query
+      const hasAdminMarker = await checkAdminDocAccess(currentUser.uid);
+      if (!currentUser.emailVerified && !hasAdminMarker) {
+        setErrorState('permission');
+        setErrorMessage(
+          `Please verify ${currentUser.email} once to unlock the staff directory.`
+        );
+        return;
+      }
+
+      const list = await fetchAllStaffSummaries(selectedMonth);
+      setStaffList(list);
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      const code = err?.code || '';
+      if (code === 'permission-denied' || msg.includes('permission') || msg.includes('insufficient')) {
+        setErrorState('permission');
+        setErrorMessage(
+          currentUser.emailVerified
+            ? 'Access could not be verified yet. Please sign out, sign in again, and retry.'
+            : `Please verify ${currentUser.email} once to unlock the staff directory.`
+        );
+      } else {
+        setErrorState('error');
+        setErrorMessage('Could not load staff records right now. Please try again.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentUser, selectedMonth]);
+
+  useEffect(() => {
+    loadStaff();
+  }, [loadStaff]);
+
+  useEffect(() => {
+    setDetailMonthName(selectedMonth);
+  }, [selectedMonth]);
+
+  const handleOpenStaffDetail = async (staff: AdminStaffSummary) => {
+    setActiveStaff(staff);
+    setDetailMonthName(selectedMonth);
+    setDetailLoading(true);
+    try {
+      const detail = await fetchStaffFullDetail(staff.profile.uid);
+      setDetailData(detail);
+    } catch (err) {
+      console.error('Error loading staff detail:', err);
+      showToast('Could not load full history for this staff member.');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleOpenEditStaff = (staff: AdminStaffSummary) => {
+    setEditingStaff(staff);
+    setEditForm({
+      displayName: staff.profile.displayName || '',
+      phone: staff.profile.phone || '',
+      department: staff.profile.department || '',
+      designation: staff.profile.designation || '',
+      isActive: staff.profile.isActive !== false,
+      basicSalary: String(staff.settings.basicSalary ?? 25000),
+      dailyDutyHours: staff.settings.dailyDutyHours || '08:30',
+      weeklyOff: staff.settings.weeklyOff || 'Sunday',
+      defaultPf: String(staff.settings.defaultPf ?? 0),
+      defaultEsi: String(staff.settings.defaultEsi ?? 0),
+      billRate: String(staff.settings.billRate ?? 30),
+      bankTransferMode: staff.settings.bankTransferMode || 'basic',
+      bankTransferAmount: String(staff.settings.bankTransferAmount ?? staff.settings.basicSalary ?? 25000),
+    });
+  };
+
+  const handleSaveEditStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStaff) return;
+    setIsSavingEdit(true);
+    try {
+      const nextSettings: SalarySettings = {
+        ...editingStaff.settings,
+        basicSalary: Math.max(0, Number(editForm.basicSalary) || 0),
+        dailyDutyHours: editForm.dailyDutyHours.trim() || '08:30',
+        weeklyOff: editForm.weeklyOff || 'Sunday',
+        defaultPf: Math.max(0, Number(editForm.defaultPf) || 0),
+        defaultEsi: Math.max(0, Number(editForm.defaultEsi) || 0),
+        billRate: Math.max(0, Number(editForm.billRate) || 30),
+        bankTransferMode: editForm.bankTransferMode,
+        bankTransferAmount: Math.max(0, Number(editForm.bankTransferAmount) || 0),
+      };
+
+      await Promise.all([
+        updateStaffProfileByAdmin(editingStaff.profile.uid, {
+          displayName: editForm.displayName,
+          phone: editForm.phone,
+          department: editForm.department,
+          designation: editForm.designation,
+          isActive: editForm.isActive,
+        }),
+        saveUserSalarySettings(editingStaff.profile.uid, nextSettings),
+      ]);
+
+      setEditingStaff(null);
+      showToast('Staff details & pay rules saved.');
+      await loadStaff();
+      if (activeStaff && activeStaff.profile.uid === editingStaff.profile.uid) {
+        const refreshed = await fetchStaffFullDetail(editingStaff.profile.uid);
+        setDetailData(refreshed);
+        setActiveStaff((prev) =>
+          prev
+            ? {
+                ...prev,
+                profile: {
+                  ...prev.profile,
+                  displayName: editForm.displayName.trim() || undefined,
+                  phone: editForm.phone.trim() || undefined,
+                  department: editForm.department.trim() || undefined,
+                  designation: editForm.designation.trim() || undefined,
+                  isActive: editForm.isActive,
+                },
+                settings: nextSettings,
+              }
+            : null
+        );
+      }
+    } catch (err) {
+      console.error('Failed to save staff update:', err);
+      showToast('Could not save changes. Please verify your access and retry.');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleSendVerifyEmail = async () => {
+    if (verifyCooldown > 0) return;
+    setIsSendingVerify(true);
+    setVerifyFeedback(null);
+    try {
+      await sendVerificationToCurrentUser();
+      setVerificationSent(true);
+      setVerifyCooldown(60);
+      setVerifyFeedback({
+        type: 'success',
+        text: 'Verification link sent. Check your inbox (and spam folder), click the link, then tap "I\'ve Verified — Reload".',
+      });
+      showToast('Verification link sent to your email.');
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      let text = 'Could not send the verification email right now. Please check your spam folder or try again shortly.';
+      let type: 'warning' | 'error' = 'error';
+
+      if (code === 'auth/too-many-requests') {
+        type = 'warning';
+        text = 'A verification email was recently requested. Check your inbox/spam folder and wait a few minutes before retrying.';
+        setVerifyCooldown(60);
+      } else if (code === 'auth/network-request-failed') {
+        text = 'Network issue while sending the email. Please check your internet connection and retry.';
+      } else if (code === 'auth/user-token-expired' || code === 'auth/requires-recent-login') {
+        text = 'Your session needs a quick refresh. Please sign out and sign in again, then retry.';
+      } else if (code === 'auth/operation-not-allowed') {
+        text = 'Verification emails are currently disabled in project auth settings. You can still unlock Admin access using your Admin ID below.';
+      }
+
+      setVerifyFeedback({ type, text });
+    } finally {
+      setIsSendingVerify(false);
+    }
+  };
+
+  const handleCopyAdminUid = async () => {
+    if (!currentUser?.uid) return;
+    try {
+      await navigator.clipboard.writeText(currentUser.uid);
+      setCopiedUid(true);
+      showToast('Admin ID copied.');
+      setTimeout(() => setCopiedUid(false), 2000);
+    } catch {
+      showToast('Could not copy automatically. Please select and copy the ID.');
+    }
+  };
+
+  const handleReloadVerification = async () => {
+    if (!currentUser) return;
+    setIsLoading(true);
+    try {
+      await currentUser.reload();
+      await currentUser.getIdToken(true);
+      await loadStaff();
+    } catch {
+      setIsLoading(false);
+    }
+  };
+
+  // Pre-compute salary calculation for every staff member
+  const enrichedStaff = useMemo(() => {
+    return staffList.map((item) => ({
+      item,
+      calc: calculateMonthlySalary(selectedMonth, item.monthData, item.settings),
+    }));
+  }, [staffList, selectedMonth]);
+
+  const departments = useMemo(() => {
+    const set = new Set<string>();
+    staffList.forEach((s) => {
+      if (s.profile.department?.trim()) set.add(s.profile.department.trim());
+    });
+    return ['ALL', ...Array.from(set).sort()];
+  }, [staffList]);
+
+  const filteredStaff = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return enrichedStaff.filter(({ item, calc }) => {
+      const isActive = item.profile.isActive !== false;
+      if (statusFilter === 'active' && !isActive) return false;
+      if (statusFilter === 'inactive' && isActive) return false;
+      if (statusFilter === 'leaves' && calc.leaveDays <= 0) return false;
+      if (departmentFilter !== 'ALL' && (item.profile.department || '').trim() !== departmentFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        getStaffDisplayName(item.profile).toLowerCase().includes(q) ||
+        item.profile.email.toLowerCase().includes(q) ||
+        (item.profile.department || '').toLowerCase().includes(q) ||
+        (item.profile.designation || '').toLowerCase().includes(q) ||
+        (item.profile.phone || '').toLowerCase().includes(q)
+      );
+    });
+  }, [enrichedStaff, searchQuery, statusFilter, departmentFilter]);
+
+  const totals = useMemo(() => {
+    let netPayroll = 0;
+    let bankTotal = 0;
+    let cashTotal = 0;
+    let totalOtMins = 0;
+    let totalBills = 0;
+    let activeCount = 0;
+    let loggedCount = 0;
+    let pendingLoans = 0;
+    let unclaimedExp = 0;
+
+    enrichedStaff.forEach(({ item, calc }) => {
+      const isActive = item.profile.isActive !== false;
+      if (isActive) {
+        activeCount += 1;
+        netPayroll += calc.netSalary;
+        bankTotal += calc.bankTransferAmount;
+        cashTotal += calc.cashInHandAmount;
+        totalOtMins += calc.netPayableOtMinutes ?? calc.totalOtMinutes;
+        totalBills += calc.billCount;
+      }
+      if (item.hasMonthData) loggedCount += 1;
+      pendingLoans += item.pendingLoanDue;
+      unclaimedExp += item.unclaimedExpenses;
+    });
+
+    const otH = Math.floor(Math.max(0, totalOtMins) / 60);
+    const otM = Math.max(0, totalOtMins) % 60;
+    return {
+      totalStaff: enrichedStaff.length,
+      activeCount,
+      loggedCount,
+      netPayroll: Number(netPayroll.toFixed(2)),
+      bankTotal: Number(bankTotal.toFixed(2)),
+      cashTotal: Number(cashTotal.toFixed(2)),
+      totalOtFormatted: `${otH}h ${otM}m`,
+      totalBills,
+      pendingLoans: Number(pendingLoans.toFixed(2)),
+      unclaimedExp: Number(unclaimedExp.toFixed(2)),
+    };
+  }, [enrichedStaff]);
+
+  const handleExportAllPayrollExcel = () => {
+    if (filteredStaff.length === 0) return;
+    const rows = filteredStaff.map(({ item, calc }, idx) => ({
+      'S.No': idx + 1,
+      Name: getStaffDisplayName(item.profile),
+      Email: item.profile.email,
+      Department: item.profile.department || '-',
+      Designation: item.profile.designation || '-',
+      Phone: item.profile.phone || '-',
+      Status: item.profile.isActive !== false ? 'Active' : 'Inactive',
+      'Basic Pay (₹)': calc.basicSalary,
+      'Working Days': calc.workingDays,
+      'Present Days': calc.presentDays,
+      Leaves: calc.leaveDays,
+      'Half Days': calc.halfDaysCount,
+      'Total OT': calc.netPayableOtFormatted || calc.totalOtFormatted,
+      'Bill Count': calc.billCount,
+      'Total Earnings (₹)': calc.totalEarnings,
+      'Total Deductions (₹)': calc.totalDeductions,
+      'Net Salary (₹)': calc.netSalary,
+      'Bank Transfer (₹)': calc.bankTransferAmount,
+      'Cash in Hand (₹)': calc.cashInHandAmount,
+      'Pending Loan (₹)': item.pendingLoanDue,
+      'Unclaimed Claims (₹)': item.unclaimedExpenses,
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `${formatMonthTitle(selectedMonth)} Payroll`);
+    XLSX.writeFile(wb, `SalaryBro_Payroll_${formatMonthTitle(selectedMonth)}_${selectedYear}.xlsx`);
+    showToast('Payroll Excel exported.');
+  };
+
+  // =========================================================================
+  // STAFF DETAIL DRILLDOWN VIEW
+  // =========================================================================
+  if (activeStaff) {
+    const activeSettings = detailData?.settings || activeStaff.settings;
+    const activeMonthObj =
+      detailData?.months?.[detailMonthName] ||
+      (detailMonthName === selectedMonth ? activeStaff.monthData : createEmptyMonth());
+    const detailCalc = calculateMonthlySalary(detailMonthName, activeMonthObj, activeSettings);
+    const dailyRecordsList = (
+      Object.values(activeMonthObj.dailyEntries || {}) as DayRecord[]
+    ).sort((a, b) => a.dayNumber - b.dayNumber);
+    const totalLoanPending = (detailData?.loans || []).reduce(
+      (sum, l) => sum + getAdvanceLoanRemaining(l),
+      0
+    );
+    const pendingExpenses = (detailData?.expenses || [])
+      .filter((e) => e.monthName === detailMonthName && !e.isClaimed)
+      .reduce((sum, e) => sum + (e.amount || 0), 0);
+
+    return (
+      <div className="w-full flex flex-col gap-4 sb-fade-up">
+        {toastMsg && (
+          <div className="fixed bottom-20 xl:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#090D16] text-white text-xs font-semibold shadow-xl sb-pop-in">
+            {toastMsg}
+          </div>
+        )}
+
+        {/* Back & Staff Header Card */}
+        <section className="sb-hero-obsidian rounded-2xl p-4 sm:p-5 text-white">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setActiveStaff(null)}
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors active:scale-95"
+                aria-label="Back to Admin Dashboard"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-lg font-extrabold text-emerald-300 shrink-0">
+                {getAvatarLetter(activeStaff.profile)}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base sm:text-xl font-extrabold text-white tracking-[-0.02em] leading-tight">
+                    {getStaffDisplayName(activeStaff.profile)}
+                  </h2>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      activeStaff.profile.isActive !== false
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-rose-500/20 text-rose-300'
+                    }`}
+                  >
+                    {activeStaff.profile.isActive !== false ? 'Active' : 'Inactive'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300/85 break-all mt-0.5">
+                  {activeStaff.profile.email}
+                  {activeStaff.profile.department ? ` · ${activeStaff.profile.department}` : ''}
+                  {activeStaff.profile.designation ? ` · ${activeStaff.profile.designation}` : ''}
+                </p>
+                {activeStaff.profile.phone && (
+                  <p className="text-[11px] text-slate-400 inline-flex items-center gap-1 mt-1">
+                    <Phone className="w-3 h-3" />
+                    <span>{activeStaff.profile.phone}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={() => handleOpenEditStaff(activeStaff)}
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Pay</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSlipTarget({
+                    monthName: detailMonthName,
+                    monthData: activeMonthObj,
+                    settings: activeSettings,
+                  })
+                }
+                className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#052E16] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Receipt className="w-3.5 h-3.5" />
+                <span>Salary Slip</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <span className="text-[11px] text-slate-400 block">Net Salary</span>
+              <span className="text-lg sm:text-xl font-extrabold text-emerald-300 tabular-nums mt-0.5 block">
+                ₹{detailCalc.netSalary.toLocaleString()}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block">Attendance</span>
+              <span className="text-base sm:text-lg font-extrabold text-white tabular-nums mt-0.5 block">
+                {detailCalc.presentDays}/{detailCalc.workingDays}d ({detailCalc.leaveDays}L)
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block">Net OT / Bills</span>
+              <span className="text-base sm:text-lg font-extrabold text-white tabular-nums mt-0.5 block">
+                {detailCalc.netPayableOtFormatted || detailCalc.totalOtFormatted} · {detailCalc.billCount}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block">Loan Due / Claims</span>
+              <span className="text-sm sm:text-base font-extrabold text-amber-300 tabular-nums mt-0.5 block">
+                ₹{totalLoanPending.toLocaleString()} / ₹{pendingExpenses.toLocaleString()}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Month Switcher & Exports */}
+        <div className="sb-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="w-4 h-4 text-slate-500" />
+            <select
+              value={detailMonthName}
+              onChange={(e) => setDetailMonthName(e.target.value)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#090D16] outline-none cursor-pointer"
+            >
+              {MONTHS.map((m) => (
+                <option key={m} value={m}>
+                  {formatMonthTitle(m)} {selectedYear}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => exportSalarySlipPdf(detailMonthName, activeMonthObj, activeSettings)}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#090D16] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Slip PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                shareSalarySlip(detailMonthName, activeMonthObj, activeSettings).then((res) => {
+                  if (res.method === 'whatsapp') {
+                    showToast('Slip PDF downloaded & summary copied.');
+                  }
+                })
+              }
+              className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>Share Slip</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => exportMonthPdfReport(detailMonthName, activeMonthObj)}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#090D16] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Log PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => exportMonthExcelReport(detailMonthName, activeMonthObj)}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#090D16] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Excel</span>
+            </button>
+          </div>
+        </div>
+
+        {detailLoading ? (
+          <div className="sb-card rounded-2xl p-10 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+            <span>Loading full history...</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Breakdown Card */}
+            <div className="lg:col-span-5 sb-card rounded-2xl p-4 space-y-4">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700 pb-2 border-b border-slate-100">
+                  Earnings — {formatMonthTitle(detailMonthName)}
+                </h3>
+                <div className="mt-2.5 space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Basic Salary (Earned)</span>
+                    <span className="font-bold text-[#090D16] tabular-nums">
+                      ₹{detailCalc.earnedBasicSalary.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Early Incentive</span>
+                    <span className="font-bold tabular-nums">
+                      ₹{detailCalc.earlyIncentive.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Bill Incentive ({detailCalc.billCount} bills)</span>
+                    <span className="font-bold tabular-nums">
+                      ₹{detailCalc.billIncentive.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Leave Incentive</span>
+                    <span className="font-bold tabular-nums">
+                      ₹{detailCalc.leaveIncentive.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Holiday Incentive</span>
+                    <span className="font-bold tabular-nums">
+                      ₹{(detailCalc.holidayWorkedSalary || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">OT Incentive (@ ₹{detailCalc.perHourRate}/hr)</span>
+                    <span className="font-bold tabular-nums">
+                      ₹{detailCalc.otIncentive.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-slate-100 font-extrabold text-[#090D16]">
+                    <span>Total Earnings</span>
+                    <span className="tabular-nums text-emerald-700">
+                      ₹{detailCalc.totalEarnings.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-rose-700 pb-2 border-b border-slate-100">
+                  Deductions
+                </h3>
+                <div className="mt-2.5 space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">PF</span>
+                    <span className="font-bold tabular-nums">₹{detailCalc.pf.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">ESI</span>
+                    <span className="font-bold tabular-nums">₹{detailCalc.esi.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Advance</span>
+                    <span className="font-bold tabular-nums">₹{detailCalc.advance.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Half Day Deduction ({detailCalc.halfDaysCount}d)</span>
+                    <span className="font-bold tabular-nums">
+                      ₹{detailCalc.halfDayDeduction.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Other</span>
+                    <span className="font-bold tabular-nums">
+                      ₹{detailCalc.otherDeduction.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-slate-100 font-extrabold text-[#090D16]">
+                    <span>Total Deductions</span>
+                    <span className="tabular-nums text-rose-700">
+                      ₹{detailCalc.totalDeductions.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 grid grid-cols-2 gap-3 text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                  <span className="text-[10.5px] text-slate-500 block">Bank Transfer</span>
+                  <span className="text-sm font-extrabold text-[#090D16] tabular-nums">
+                    ₹{detailCalc.bankTransferAmount.toLocaleString()}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/60">
+                  <span className="text-[10.5px] text-emerald-700 block">Cash in Hand</span>
+                  <span className="text-sm font-extrabold text-emerald-800 tabular-nums">
+                    ₹{detailCalc.cashInHandAmount.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Daily Log Records */}
+            <div className="lg:col-span-7 sb-card rounded-2xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#090D16]">
+                  Daily Attendance Log ({dailyRecordsList.length} saved)
+                </h3>
+                <span className="text-[11px] text-slate-500 font-semibold tabular-nums">
+                  Duty: {activeSettings.dailyDutyHours} hrs · Off: {activeSettings.weeklyOff}
+                </span>
+              </div>
+
+              {dailyRecordsList.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500">
+                  No attendance entries logged for {formatMonthTitle(detailMonthName)} yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200/75 text-[10px] uppercase tracking-wider">
+                        <th className="px-3 py-2.5">Day</th>
+                        <th className="px-3 py-2.5">Status</th>
+                        <th className="px-3 py-2.5 text-center">Worked</th>
+                        <th className="px-3 py-2.5 text-center">OT</th>
+                        <th className="px-3 py-2.5 text-right">Early Inc</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {dailyRecordsList.map((rec) => {
+                        const isLeave = Boolean(rec.isLeave);
+                        const isHol = Boolean(rec.isHoliday);
+                        const isHalf = Boolean(rec.isHalfDay);
+                        return (
+                          <tr key={rec.dayNumber} className="hover:bg-slate-50/70">
+                            <td className="px-3 py-2.5 font-bold text-[#090D16] tabular-nums whitespace-nowrap">
+                              {rec.dayNumber} {formatMonthTitle(detailMonthName).slice(0, 3)}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap">
+                              {isHol ? (
+                                <span className="text-sky-700 font-bold">Holiday</span>
+                              ) : isLeave ? (
+                                <span className="text-rose-700 font-bold">Leave</span>
+                              ) : isHalf ? (
+                                <span className="text-amber-700 font-bold">Half Day</span>
+                              ) : (
+                                <span className="text-emerald-700 font-bold">Worked</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 text-center font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                              {rec.totalDuration || '—'}
+                            </td>
+                            <td className="px-3 py-2.5 text-center font-semibold text-emerald-700 tabular-nums whitespace-nowrap">
+                              {rec.otDuration || '0m'}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-bold tabular-nums whitespace-nowrap">
+                              {typeof rec.earlyIncentive === 'number'
+                                ? rec.earlyIncentive > 0
+                                  ? `+₹${rec.earlyIncentive}`
+                                  : rec.earlyIncentive < 0
+                                  ? `-₹${Math.abs(rec.earlyIncentive)}`
+                                  : '₹0'
+                                : '—'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Salary Slip Modal */}
+        {slipTarget && (
+          <SalarySlipModal
+            isOpen={true}
+            onClose={() => setSlipTarget(null)}
+            selectedMonth={slipTarget.monthName}
+            monthData={slipTarget.monthData}
+            settings={slipTarget.settings}
+          />
+        )}
+
+        {/* Edit Staff Modal */}
+        {editingStaff && renderEditModal()}
+      </div>
+    );
+  }
+
+  function renderEditModal() {
+    if (!editingStaff) return null;
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+        <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col sb-pop-in">
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-extrabold text-[#090D16] leading-tight">
+                Edit Staff &amp; Pay Rules
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5 break-all">
+                {editingStaff.profile.email}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditingStaff(null)}
+              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveEditStaff} className="p-5 overflow-y-auto space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Staff Name</label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={editForm.displayName}
+                  onChange={(e) => setEditForm((p) => ({ ...p, displayName: e.target.value }))}
+                  placeholder="Enter full name"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-semibold"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Phone</label>
+                <input
+                  type="tel"
+                  maxLength={40}
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder="Mobile number"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-semibold"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Department</label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={editForm.department}
+                  onChange={(e) => setEditForm((p) => ({ ...p, department: e.target.value }))}
+                  placeholder="e.g. Sales, Service"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-semibold"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Role / Designation</label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={editForm.designation}
+                  onChange={(e) => setEditForm((p) => ({ ...p, designation: e.target.value }))}
+                  placeholder="e.g. Technician"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-semibold"
+                />
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-2.5">
+                Salary &amp; Shift Rules
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Basic Pay (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editForm.basicSalary}
+                    onChange={(e) => setEditForm((p) => ({ ...p, basicSalary: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Daily Duty</label>
+                  <input
+                    type="text"
+                    value={editForm.dailyDutyHours}
+                    onChange={(e) => setEditForm((p) => ({ ...p, dailyDutyHours: e.target.value }))}
+                    placeholder="08:30"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Weekly Off</label>
+                  <select
+                    value={editForm.weeklyOff}
+                    onChange={(e) => setEditForm((p) => ({ ...p, weeklyOff: e.target.value }))}
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-bold"
+                  >
+                    {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Default PF (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editForm.defaultPf}
+                    onChange={(e) => setEditForm((p) => ({ ...p, defaultPf: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Default ESI (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editForm.defaultEsi}
+                    onChange={(e) => setEditForm((p) => ({ ...p, defaultEsi: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Bill Rate (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editForm.billRate}
+                    onChange={(e) => setEditForm((p) => ({ ...p, billRate: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none font-bold tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+              <div>
+                <span className="font-bold text-[#090D16] block">Active Staff Status</span>
+                <span className="text-[11px] text-slate-500">
+                  Inactive staff remain saved safely with full history
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={editForm.isActive}
+                onChange={(e) => setEditForm((p) => ({ ...p, isActive: e.target.checked }))}
+                className="w-4 h-4 accent-emerald-600 cursor-pointer"
+              />
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingStaff(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingEdit}
+                className="px-5 py-2 rounded-xl sb-btn-primary font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {isSavingEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // MAIN ADMIN PAYROLL DIRECTORY VIEW
+  // =========================================================================
+  return (
+    <div className="w-full flex flex-col gap-4 sb-fade-up">
+      {toastMsg && (
+        <div className="fixed bottom-20 xl:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#090D16] text-white text-xs font-semibold shadow-xl sb-pop-in">
+          {toastMsg}
+        </div>
+      )}
+
+      {/* HEADER CARD */}
+      <div className="sb-card rounded-2xl px-3.5 py-3 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-700 hover:text-[#090D16] flex items-center justify-center shrink-0 cursor-pointer transition-colors active:scale-95"
+              aria-label="Go back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+          <div className="w-9 h-9 rounded-xl bg-[#090D16] text-emerald-400 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4.5 h-4.5" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-[16px] sm:text-lg font-extrabold text-[#090D16] tracking-[-0.02em] leading-snug">
+              Admin Dashboard
+            </h2>
+            <p className="text-[11.5px] text-slate-500 font-semibold mt-0.5 tabular-nums">
+              {totals.totalStaff} Staff · {formatMonthTitle(selectedMonth)} {selectedYear}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={selectedMonth}
+            onChange={(e) => onChangeMonth(e.target.value, selectedYear)}
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#090D16] outline-none cursor-pointer"
+          >
+            {MONTHS.map((m) => (
+              <option key={m} value={m}>
+                {formatMonthTitle(m)} {selectedYear}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={loadStaff}
+            disabled={isLoading}
+            className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-slate-600 hover:text-[#090D16] flex items-center justify-center cursor-pointer transition-colors active:scale-95 disabled:opacity-60"
+            title="Refresh staff list"
+            aria-label="Refresh staff list"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportAllPayrollExcel}
+            disabled={filteredStaff.length === 0}
+            className="px-3.5 py-2 rounded-xl sb-btn-emerald disabled:opacity-50 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>Export Payroll</span>
+          </button>
+        </div>
+      </div>
+
+      {/* PERMISSION / EMAIL VERIFICATION GATE */}
+      {errorState === 'permission' && (
+        <section className="sb-card rounded-2xl p-6 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+            <MailCheck className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-extrabold text-[#090D16]">
+            Admin Email Verification Required
+          </h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+            {errorMessage}
+          </p>
+          {verifyFeedback && (
+            <div
+              className={`max-w-md mx-auto p-3 rounded-xl border text-[11.5px] font-medium leading-relaxed ${
+                verifyFeedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : verifyFeedback.type === 'warning'
+                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}
+            >
+              {verifyFeedback.text}
+            </div>
+          )}
+
+          <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
+            {!currentUser?.emailVerified && (
+              <button
+                type="button"
+                onClick={handleSendVerifyEmail}
+                disabled={isSendingVerify || verifyCooldown > 0}
+                className="px-4 py-2 rounded-xl sb-btn-primary text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {isSendingVerify ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : verificationSent ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <MailCheck className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {verifyCooldown > 0
+                    ? `Retry in ${verifyCooldown}s`
+                    : verificationSent
+                    ? 'Resend Link'
+                    : 'Send Verification Email'}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleReloadVerification}
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#090D16] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>I&apos;ve Verified — Reload</span>
+            </button>
+          </div>
+
+          {currentUser?.uid && (
+            <div className="pt-3 mt-2 border-t border-slate-100 max-w-md mx-auto flex items-center justify-between gap-2 text-[11px] text-slate-500">
+              <span className="truncate tabular-nums">
+                Admin ID: <strong className="text-[#090D16]">{currentUser.uid}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={handleCopyAdminUid}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#090D16] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+              >
+                {copiedUid ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                <span>{copiedUid ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {errorState === 'error' && (
+        <section className="sb-card rounded-2xl p-6 text-center space-y-2">
+          <p className="text-sm font-bold text-rose-700">{errorMessage}</p>
+          <button
+            type="button"
+            onClick={loadStaff}
+            className="px-4 py-2 rounded-xl sb-btn-primary text-xs font-bold cursor-pointer"
+          >
+            Try Again
+          </button>
+        </section>
+      )}
+
+      {/* HERO PAYROLL SUMMARY */}
+      {errorState === 'none' && (
+        <>
+          <section className="sb-hero-obsidian rounded-2xl p-5 text-white">
+            <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
+              <div className="col-span-2 lg:col-span-2">
+                <span className="text-[11px] font-medium text-slate-400 block">
+                  Total Net Payroll ({formatMonthTitle(selectedMonth)})
+                </span>
+                <div className="text-3xl sm:text-4xl font-extrabold text-emerald-300 tabular-nums tracking-tight mt-1">
+                  ₹{totals.netPayroll.toLocaleString()}
+                </div>
+                <span className="text-[11px] text-slate-400 tabular-nums mt-1.5 block">
+                  Bank ₹{totals.bankTotal.toLocaleString()} · Cash ₹{totals.cashTotal.toLocaleString()}
+                </span>
+              </div>
+
+              <div className="border-t lg:border-t-0 lg:border-l border-white/10 pt-3 lg:pt-0 lg:pl-4">
+                <span className="text-[11px] text-slate-400 inline-flex items-center gap-1">
+                  <Users className="w-3 h-3" /> Active Staff
+                </span>
+                <div className="text-xl font-extrabold text-white tabular-nums mt-1">
+                  {totals.activeCount}
+                  <span className="text-xs font-semibold text-slate-400"> / {totals.totalStaff}</span>
+                </div>
+              </div>
+
+              <div className="border-t lg:border-t-0 lg:border-l border-white/10 pt-3 lg:pt-0 lg:pl-4">
+                <span className="text-[11px] text-slate-400 inline-flex items-center gap-1">
+                  <Clock className="w-3 h-3" /> Team OT
+                </span>
+                <div className="text-xl font-extrabold text-white tabular-nums mt-1">
+                  {totals.totalOtFormatted}
+                </div>
+              </div>
+
+              <div className="border-t lg:border-t-0 lg:border-l border-white/10 pt-3 lg:pt-0 lg:pl-4">
+                <span className="text-[11px] text-slate-400 inline-flex items-center gap-1">
+                  <Receipt className="w-3 h-3" /> Total Bills
+                </span>
+                <div className="text-xl font-extrabold text-white tabular-nums mt-1">
+                  {totals.totalBills.toLocaleString()}
+                </div>
+              </div>
+
+              <div className="border-t lg:border-t-0 lg:border-l border-white/10 pt-3 lg:pt-0 lg:pl-4">
+                <span className="text-[11px] text-slate-400 inline-flex items-center gap-1">
+                  <Wallet className="w-3 h-3" /> Loans / Claims
+                </span>
+                <div className="text-base font-extrabold text-amber-300 tabular-nums mt-1.5">
+                  ₹{totals.pendingLoans.toLocaleString()}
+                </div>
+                <span className="text-[10px] text-slate-400 tabular-nums">
+                  Claims ₹{totals.unclaimedExp.toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* SEARCH, FILTERS & VIEW TOGGLE */}
+          <div className="sb-card rounded-2xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search staff by name, email, department, or phone..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#090D16] outline-none text-xs font-medium"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              {departments.length > 1 && (
+                <select
+                  value={departmentFilter}
+                  onChange={(e) => setDepartmentFilter(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] font-bold text-[#090D16] outline-none cursor-pointer"
+                >
+                  {departments.map((d) => (
+                    <option key={d} value={d}>
+                      {d === 'ALL' ? 'All Depts' : d}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200/75">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'active', label: 'Active' },
+                    { id: 'leaves', label: 'Leaves' },
+                    { id: 'inactive', label: 'Inactive' },
+                  ] as { id: StaffFilter; label: string }[]
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setStatusFilter(f.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer transition-all whitespace-nowrap ${
+                      statusFilter === f.id
+                        ? 'bg-white text-[#090D16] shadow-2xs ring-1 ring-slate-200/70'
+                        : 'text-slate-500 hover:text-[#090D16]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200/75">
+                <button
+                  type="button"
+                  onClick={() => {
+                    hasToggledViewRef.current = true;
+                    setViewMode('table');
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                    viewMode === 'table'
+                      ? 'bg-white text-[#090D16] shadow-2xs ring-1 ring-slate-200/70'
+                      : 'text-slate-500 hover:text-[#090D16]'
+                  }`}
+                >
+                  <FileSpreadsheet className="w-3 h-3" />
+                  <span className="hidden sm:inline">Table</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    hasToggledViewRef.current = true;
+                    setViewMode('cards');
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                    viewMode === 'cards'
+                      ? 'bg-white text-[#090D16] shadow-2xs ring-1 ring-slate-200/70'
+                      : 'text-slate-500 hover:text-[#090D16]'
+                  }`}
+                >
+                  <List className="w-3 h-3" />
+                  <span className="hidden sm:inline">Cards</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* STAFF LIST */}
+          {isLoading ? (
+            <div className="sb-card rounded-2xl p-12 flex items-center justify-center gap-2.5 text-sm font-semibold text-slate-500">
+              <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
+              <span>Loading staff payroll...</span>
+            </div>
+          ) : filteredStaff.length === 0 ? (
+            <div className="sb-card rounded-2xl p-10 text-center space-y-2">
+              <Users className="w-8 h-8 text-slate-300 mx-auto" />
+              <h3 className="text-sm font-bold text-[#090D16]">No staff records match</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Staff members automatically appear here as soon as they sign in with their account.
+                All existing attendance &amp; salary data stays intact.
+              </p>
+            </div>
+          ) : viewMode === 'table' ? (
+            <div className="sb-card rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200/80 text-[10px] uppercase tracking-wider">
+                      <th className="px-4 py-3">Staff Member</th>
+                      <th className="px-3 py-3 text-center">Attendance</th>
+                      <th className="px-3 py-3 text-center">OT / Bills</th>
+                      <th className="px-3 py-3 text-right">Basic</th>
+                      <th className="px-3 py-3 text-right">Earnings</th>
+                      <th className="px-3 py-3 text-right">Deductions</th>
+                      <th className="px-3 py-3 text-right">Net Pay</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredStaff.map(({ item, calc }) => {
+                      const isActive = item.profile.isActive !== false;
+                      return (
+                        <tr
+                          key={item.profile.uid}
+                          className={`hover:bg-slate-50/80 transition-colors ${!isActive ? 'opacity-65' : ''}`}
+                        >
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2.5 min-w-[200px]">
+                              <div className="w-9 h-9 rounded-xl bg-[#090D16] text-emerald-400 font-extrabold text-xs flex items-center justify-center shrink-0">
+                                {getAvatarLetter(item.profile)}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-bold text-[#090D16] truncate">
+                                    {getStaffDisplayName(item.profile)}
+                                  </span>
+                                  {!isActive && (
+                                    <span className="text-[9.5px] font-bold text-rose-600">
+                                      (Inactive)
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[11px] text-slate-500 block truncate">
+                                  {item.profile.email}
+                                </span>
+                                {item.profile.department && (
+                                  <span className="text-[10px] text-slate-400 inline-flex items-center gap-1 mt-0.5">
+                                    <Building2 className="w-2.5 h-2.5" />
+                                    {item.profile.department}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap tabular-nums">
+                            <span className="font-bold text-[#090D16]">
+                              {calc.presentDays}/{calc.workingDays}d
+                            </span>
+                            <span className="block text-[10px] text-slate-500">
+                              {calc.leaveDays}L · {calc.halfDaysCount}H
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap tabular-nums">
+                            <span className="font-bold text-emerald-700">
+                              {calc.netPayableOtFormatted || calc.totalOtFormatted}
+                            </span>
+                            <span className="block text-[10px] text-slate-500">
+                              {calc.billCount} bills
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                            ₹{calc.basicSalary.toLocaleString()}
+                          </td>
+                          <td className="px-3 py-3 text-right font-semibold text-emerald-700 tabular-nums whitespace-nowrap">
+                            ₹{calc.totalEarnings.toLocaleString()}
+                          </td>
+                          <td className="px-3 py-3 text-right font-semibold text-rose-700 tabular-nums whitespace-nowrap">
+                            ₹{calc.totalDeductions.toLocaleString()}
+                          </td>
+                          <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
+                            <span className="font-extrabold text-[13px] text-[#090D16]">
+                              ₹{calc.netSalary.toLocaleString()}
+                            </span>
+                            <span className="block text-[10px] text-slate-500">
+                              B ₹{calc.bankTransferAmount.toLocaleString()} · C ₹{calc.cashInHandAmount.toLocaleString()}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenStaffDetail(item)}
+                                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-[#090D16] text-slate-700 hover:text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                title="View attendance & salary breakdown"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>View</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditStaff(item)}
+                                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition-colors"
+                                title="Edit profile & salary rules"
+                                aria-label="Edit staff"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSlipTarget({
+                                    monthName: selectedMonth,
+                                    monthData: item.monthData,
+                                    settings: item.settings,
+                                  })
+                                }
+                                className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                                title="Salary Slip"
+                                aria-label="Salary Slip"
+                              >
+                                <Receipt className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 items-stretch">
+              {filteredStaff.map(({ item, calc }) => {
+                const isActive = item.profile.isActive !== false;
+                return (
+                  <div
+                    key={item.profile.uid}
+                    className={`sb-card rounded-2xl p-3.5 flex flex-col justify-between gap-3 ${!isActive ? 'opacity-70' : ''}`}
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#090D16] text-emerald-400 font-extrabold text-sm flex items-center justify-center shrink-0">
+                          {getAvatarLetter(item.profile)}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-[13px] font-extrabold text-[#090D16] truncate">
+                            {getStaffDisplayName(item.profile)}
+                          </h3>
+                          <p className="text-[11px] text-slate-500 truncate">{item.profile.email}</p>
+                          {item.profile.department && (
+                            <span className="text-[10px] text-slate-400 block truncate">
+                              {item.profile.department}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <span className="text-sm font-extrabold text-emerald-700 tabular-nums whitespace-nowrap shrink-0">
+                        ₹{calc.netSalary.toLocaleString()}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 divide-x divide-slate-100 py-2 border-y border-slate-100 text-center">
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">Worked</span>
+                        <span className="text-xs font-bold text-[#090D16] tabular-nums">
+                          {calc.presentDays}/{calc.workingDays}d
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">OT</span>
+                        <span className="text-xs font-bold text-emerald-700 tabular-nums">
+                          {calc.netPayableOtFormatted || calc.totalOtFormatted}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">Bills</span>
+                        <span className="text-xs font-bold text-[#090D16] tabular-nums">
+                          {calc.billCount}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenStaffDetail(item)}
+                        className="flex-1 py-1.5 px-3 rounded-xl bg-slate-100 hover:bg-[#090D16] text-[#090D16] hover:text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <span>Details</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditStaff(item)}
+                        className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer shrink-0"
+                        title="Edit Pay & Profile"
+                        aria-label="Edit staff"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSlipTarget({
+                            monthName: selectedMonth,
+                            monthData: item.monthData,
+                            settings: item.settings,
+                          })
+                        }
+                        className="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                        title="Salary Slip"
+                        aria-label="Salary Slip"
+                      >
+                        <Receipt className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Salary Slip Modal */}
+      {slipTarget && (
+        <SalarySlipModal
+          isOpen={true}
+          onClose={() => setSlipTarget(null)}
+          selectedMonth={slipTarget.monthName}
+          monthData={slipTarget.monthData}
+          settings={slipTarget.settings}
+        />
+      )}
+
+      {/* Edit Staff Modal */}
+      {editingStaff && renderEditModal()}
+    </div>
+  );
+};

@@ -5,6 +5,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  sendEmailVerification,
   User,
 } from 'firebase/auth';
 import {
@@ -16,13 +17,23 @@ import {
   deleteField,
   collection,
   getDocs,
+  query,
+  limit,
   getDocFromServer,
   onSnapshot,
   Unsubscribe,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { AdvanceLoanItem, AllMonthsData, ExpenseClaimItem, MonthData, SalarySettings } from '../types';
-import { MONTHS } from '../utils/storage';
+import {
+  AdminStaffSummary,
+  AdvanceLoanItem,
+  AllMonthsData,
+  ExpenseClaimItem,
+  MonthData,
+  SalarySettings,
+  StaffProfile,
+} from '../types';
+import { createEmptyTimeEntry, getAdvanceLoanRemaining, MONTHS } from '../utils/storage';
 
 /**
  * Deep-cleans an object to ensure no `undefined` values are passed to Firestore.
@@ -85,21 +96,100 @@ export async function testFirestoreConnection(): Promise<boolean> {
   }
 }
 
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+export const ADMIN_EMAIL = 'karthickarts21@gmail.com';
+
+export function isUserAdmin(user: User | null): boolean {
+  if (!user?.email) return false;
+  return user.email.trim().toLowerCase() === ADMIN_EMAIL;
+}
+
 /**
- * Sync user profile to Firestore
+ * Checks whether the current user has an explicit trusted /admins/{uid} document.
+ * Safe to call without triggering permission errors because users can always read their own marker doc.
+ */
+export async function checkAdminDocAccess(uid: string): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, 'admins', uid));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
+export async function sendVerificationToCurrentUser(): Promise<void> {
+  if (!auth.currentUser) {
+    throw new Error('No signed-in user found.');
+  }
+  await sendEmailVerification(auth.currentUser);
+}
+
+/**
+ * Sync user profile to Firestore (preserves existing role/staff metadata via merge)
  */
 export async function syncUserProfile(user: User): Promise<void> {
   try {
     const userRef = doc(db, 'users', user.uid);
-    await setDoc(
-      userRef,
-      {
-        uid: user.uid,
-        email: user.email || '',
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
-    );
+    const payload: Record<string, any> = {
+      uid: user.uid,
+      email: user.email || '',
+      updatedAt: new Date().toISOString(),
+    };
+    if (user.displayName) {
+      payload.displayName = user.displayName;
+    }
+    await setDoc(userRef, payload, { merge: true });
   } catch (err) {
     console.error('Error syncing user profile:', err);
   }
@@ -636,4 +726,220 @@ export function subscribeToExpenseClaims(
   );
 }
 
+// ============================================================================
+// ADMIN DASHBOARD DATA HELPERS (Read-only on staff logs; zero data deletion)
+// ============================================================================
 
+const DEFAULT_ADMIN_SALARY_SETTINGS: SalarySettings = {
+  basicSalary: 25000,
+  dailyDutyHours: '08:30',
+  weeklyOff: 'Sunday',
+  overtimeMultiplier: 1,
+  defaultPf: 1800,
+  defaultEsi: 500,
+  defaultAdvance: 0,
+  defaultOtherDeduction: 0,
+  bankTransferAmount: 25000,
+  bankTransferMode: 'basic',
+  timeFormat: '12h',
+  isDarkMode: false,
+  billRate: 30,
+  earlyStartCutoff: '09:30',
+  earlyEndCutoff: '18:30',
+  earlyBonusAmount: 150,
+  latePenaltyAmount: 150,
+  freeLeaveBonusDays: 2,
+};
+
+function createFallbackMonthData(): MonthData {
+  return {
+    date: new Date().toISOString().split('T')[0],
+    sections: [
+      createEmptyTimeEntry(0),
+      createEmptyTimeEntry(1),
+      createEmptyTimeEntry(2),
+      createEmptyTimeEntry(3),
+    ],
+    dailyEntries: {},
+    dailyNotes: {},
+    manualHolidays: [],
+    manualLeaves: [],
+    manualHalfDays: [],
+    billCount: 0,
+    salaryData: {},
+  };
+}
+
+function normalizeMonthDoc(d: Record<string, any>): MonthData {
+  const effectiveBillCount =
+    typeof d.billCount === 'number'
+      ? d.billCount
+      : typeof d.salaryData?.billCount === 'number'
+      ? d.salaryData.billCount
+      : 0;
+  return {
+    date: d.date || new Date().toISOString().split('T')[0],
+    sections: Array.isArray(d.sections) && d.sections.length === 4
+      ? (d.sections as MonthData['sections'])
+      : createFallbackMonthData().sections,
+    dailyEntries: d.dailyEntries || {},
+    dailyNotes: d.dailyNotes || {},
+    manualHolidays: Array.isArray(d.manualHolidays) ? d.manualHolidays : [],
+    manualLeaves: Array.isArray(d.manualLeaves) ? d.manualLeaves : [],
+    manualHalfDays: Array.isArray(d.manualHalfDays) ? d.manualHalfDays : [],
+    billCount: effectiveBillCount,
+    salaryData: {
+      ...(d.salaryData || {}),
+      billCount: effectiveBillCount,
+      billIncentiveManual:
+        typeof d.salaryData?.billIncentiveManual === 'number'
+          ? d.salaryData.billIncentiveManual
+          : effectiveBillCount * 30,
+    },
+    lastSavedAt: d.lastSavedAt,
+  };
+}
+
+/**
+ * Fetches all staff profiles and their selected-month payroll summary for the Admin Dashboard.
+ * Uses bounded query (limit 200) and Promise.allSettled so one missing subcollection never fails the view.
+ */
+export async function fetchAllStaffSummaries(
+  selectedMonth: string
+): Promise<AdminStaffSummary[]> {
+  let usersSnap;
+  try {
+    const usersQuery = query(collection(db, 'users'), limit(200));
+    usersSnap = await getDocs(usersQuery);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'users');
+  }
+
+  const summaries = await Promise.all(
+    usersSnap.docs.map(async (userDoc): Promise<AdminStaffSummary> => {
+      const data = userDoc.data();
+      const uid = userDoc.id;
+      const profile: StaffProfile = {
+        uid,
+        email: typeof data.email === 'string' ? data.email : '',
+        displayName: typeof data.displayName === 'string' ? data.displayName : undefined,
+        phone: typeof data.phone === 'string' ? data.phone : undefined,
+        department: typeof data.department === 'string' ? data.department : undefined,
+        designation: typeof data.designation === 'string' ? data.designation : undefined,
+        role: data.role === 'admin' ? 'admin' : 'staff',
+        isActive: data.isActive !== false,
+        createdAt: typeof data.createdAt === 'string' ? data.createdAt : undefined,
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+      };
+
+      const [settingsRes, monthRes, loansRes, expensesRes] = await Promise.allSettled([
+        getUserSalarySettings(uid),
+        getDoc(doc(db, 'users', uid, 'months', selectedMonth)),
+        getUserAdvanceLoans(uid),
+        getUserExpenseClaims(uid),
+      ]);
+
+      const settings =
+        settingsRes.status === 'fulfilled' && settingsRes.value
+          ? settingsRes.value
+          : { ...DEFAULT_ADMIN_SALARY_SETTINGS };
+
+      let monthData = createFallbackMonthData();
+      let hasMonthData = false;
+      if (monthRes.status === 'fulfilled' && monthRes.value.exists()) {
+        monthData = normalizeMonthDoc(monthRes.value.data());
+        hasMonthData = Object.keys(monthData.dailyEntries || {}).length > 0 || (monthData.billCount || 0) > 0;
+      }
+
+      const loans =
+        loansRes.status === 'fulfilled' && Array.isArray(loansRes.value)
+          ? loansRes.value
+          : [];
+      const pendingLoanDue = loans.reduce((sum, item) => sum + getAdvanceLoanRemaining(item), 0);
+
+      const expenses =
+        expensesRes.status === 'fulfilled' && Array.isArray(expensesRes.value)
+          ? expensesRes.value
+          : [];
+      const unclaimedExpenses = expenses
+        .filter((e) => e.monthName === selectedMonth && !e.isClaimed)
+        .reduce((sum, e) => sum + (e.amount || 0), 0);
+
+      return {
+        profile,
+        settings,
+        monthData,
+        pendingLoanDue,
+        unclaimedExpenses,
+        hasMonthData,
+      };
+    })
+  );
+
+  return summaries.sort((a, b) => {
+    const nameA = (a.profile.displayName || a.profile.email || a.profile.uid).toLowerCase();
+    const nameB = (b.profile.displayName || b.profile.email || b.profile.uid).toLowerCase();
+    return nameA.localeCompare(nameB);
+  });
+}
+
+/**
+ * Fetches all 12 months + settings + trackers for a single staff member (read-only drilldown).
+ */
+export async function fetchStaffFullDetail(uid: string): Promise<{
+  settings: SalarySettings;
+  months: AllMonthsData;
+  loans: AdvanceLoanItem[];
+  expenses: ExpenseClaimItem[];
+}> {
+  const [settingsRes, monthsRes, loansRes, expensesRes] = await Promise.allSettled([
+    getUserSalarySettings(uid),
+    getUserAllMonthsData(uid),
+    getUserAdvanceLoans(uid),
+    getUserExpenseClaims(uid),
+  ]);
+
+  return {
+    settings:
+      settingsRes.status === 'fulfilled' && settingsRes.value
+        ? settingsRes.value
+        : { ...DEFAULT_ADMIN_SALARY_SETTINGS },
+    months:
+      monthsRes.status === 'fulfilled' && monthsRes.value
+        ? monthsRes.value
+        : {},
+    loans:
+      loansRes.status === 'fulfilled' && Array.isArray(loansRes.value)
+        ? loansRes.value
+        : [],
+    expenses:
+      expensesRes.status === 'fulfilled' && Array.isArray(expensesRes.value)
+        ? expensesRes.value
+        : [],
+  };
+}
+
+/**
+ * Admin updates a staff member's directory profile metadata without overwriting uid/email/history.
+ */
+export async function updateStaffProfileByAdmin(
+  uid: string,
+  patch: {
+    displayName?: string;
+    phone?: string;
+    department?: string;
+    designation?: string;
+    isActive?: boolean;
+  }
+): Promise<void> {
+  const userRef = doc(db, 'users', uid);
+  const payload = cleanForFirestore({
+    displayName: (patch.displayName || '').trim().slice(0, 120),
+    phone: (patch.phone || '').trim().slice(0, 40),
+    department: (patch.department || '').trim().slice(0, 80),
+    designation: (patch.designation || '').trim().slice(0, 80),
+    isActive: patch.isActive !== false,
+    updatedAt: new Date().toISOString(),
+  });
+  await updateDoc(userRef, payload);
+}

@@ -213,4 +213,26 @@ export interface ExpenseClaimItem {
   createdAt: string;
 }
 
+export type UserRole = 'admin' | 'staff';
 
+export interface StaffProfile {
+  uid: string;
+  email: string;
+  displayName?: string;
+  phone?: string;
+  department?: string;
+  designation?: string;
+  role?: UserRole;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminStaffSummary {
+  profile: StaffProfile;
+  settings: SalarySettings;
+  monthData: MonthData;
+  pendingLoanDue: number;
+  unclaimedExpenses: number;
+  hasMonthData: boolean;
+}

@@ -2,43 +2,156 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Default deny catch-all
+    // 1. Default deny catch-all (Global Safety Net)
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Helper functions
+    // 2. Reusable hardened primitive helpers
     function isSignedIn() {
       return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
     }
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // User profile document and its subcollections
+    // Trusted Admin check: either listed in /admins/{uid} OR verified bootstrapped admin email
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == 'karthickarts21@gmail.com' &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    // Safe optional string check with mandatory max size
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // Validation blueprint for UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'phone', 'department',
+          'designation', 'role', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() <= 200 &&
+        isOptString(data, 'displayName', 120) &&
+        isOptString(data, 'phone', 40) &&
+        isOptString(data, 'department', 80) &&
+        isOptString(data, 'designation', 80) &&
+        isOptString(data, 'createdAt', 64) &&
+        isOptString(data, 'updatedAt', 64) &&
+        (!('role' in data) || data.role in ['admin', 'staff']) &&
+        (!('isActive' in data) || data.isActive is bool);
+    }
+
+    // 3. Trusted admin registry (read-only from client; managed via Console/Admin)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // 4. User profiles & staff directory
     match /users/{userId} {
-      allow read, write: if isOwner(userId) || !isSignedIn();
+      // PII strictly isolated to owner or verified Admin
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      // Only Admin can list all staff profiles
+      allow list: if isAdmin();
 
-      // User's salary settings (/users/{userId}/settings/{settingId})
+      // Users can create their own profile without self-assigning admin role
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        (!('role' in incoming()) || incoming().role == 'staff' || isAdmin());
+
+      // Owner can update safe profile fields (cannot change uid or self-assign role).
+      // Admin can update staff metadata (displayName, phone, department, designation, isActive, role).
+      allow update: if isValidId(userId) &&
+        isSignedIn() &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'uid', 'email', 'displayName', 'phone', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      // User settings subcollection: salary, advances_loans, expenses_claims
       match /settings/{settingId} {
-        allow read, write: if isOwner(userId) || !isSignedIn();
+        allow get: if isValidId(userId) && isValidId(settingId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create, update: if isValidId(userId) &&
+          isValidId(settingId) &&
+          isSignedIn() &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().userId is string &&
+          incoming().userId == userId;
+        allow delete: if false;
       }
 
-      // User's monthly attendance and salary logs (/users/{userId}/months/{monthName})
+      // Monthly attendance, daily time entries, notes, and salary data
       match /months/{monthName} {
-        allow read, write: if isOwner(userId) || !isSignedIn();
+        allow get: if isValidId(userId) && isValidId(monthName) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create, update: if isValidId(userId) &&
+          isValidId(monthName) &&
+          isSignedIn() &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().userId is string &&
+          incoming().userId == userId;
+        allow delete: if false;
+      }
+
+      // Per-user full backup overview
+      match /overview/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create, update: if isValidId(userId) &&
+          isValidId(docId) &&
+          isSignedIn() &&
+          isOwner(userId);
+        allow delete: if false;
       }
     }
 
-    // App overall data backup & real-time sync collection
+    // 5. Legacy overall app data backup document (signed-in owner or admin only)
     match /app_data/{docId} {
-      allow read, write: if true;
+      allow get: if isValidId(docId) && (isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid));
+      allow list: if isAdmin();
+      allow create, update: if isValidId(docId) && isSignedIn() && incoming().userId == request.auth.uid;
+      allow delete: if false;
     }
 
-    // Test connection doc used to verify client connection
+    // 6. Test connection doc used to verify client connectivity
     match /test/{docId} {
-      allow read: if true;
+      allow get: if isValidId(docId);
+      allow write: if false;
     }
   }
 }

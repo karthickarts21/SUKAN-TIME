@@ -1,53 +1,91 @@
 {
   "entities": {
-    "UserProfile": {
-      "title": "UserProfile",
-      "description": "User profile and metadata",
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted admin role marker document keyed by admin user UID",
       "type": "object",
       "properties": {
-        "uid": { "type": "string" },
-        "email": { "type": "string" },
-        "createdAt": { "type": "string" },
-        "updatedAt": { "type": "string" }
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "grantedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile, role, and staff directory metadata",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "department": { "type": "string", "maxLength": 80 },
+        "designation": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "staff"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["uid", "email"]
     },
     "SalarySettingsDoc": {
       "title": "SalarySettingsDoc",
-      "description": "User specific salary and attendance settings",
+      "description": "User specific salary, shift, incentive, and attendance settings",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
+        "userId": { "type": "string", "maxLength": 128 },
         "basicSalary": { "type": "number" },
-        "dailyDutyHours": { "type": "string" },
-        "weeklyOff": { "type": "string" },
+        "dailyDutyHours": { "type": "string", "maxLength": 16 },
+        "weeklyOff": { "type": "string", "maxLength": 20 },
         "overtimeMultiplier": { "type": "number" },
         "defaultPf": { "type": "number" },
         "defaultEsi": { "type": "number" },
         "defaultAdvance": { "type": "number" },
         "defaultOtherDeduction": { "type": "number" },
         "bankTransferAmount": { "type": "number" },
-        "bankTransferMode": { "type": "string" },
-        "updatedAt": { "type": "string" }
+        "bankTransferMode": { "type": "string", "enum": ["basic", "fixed", "full"] },
+        "timeFormat": { "type": "string", "enum": ["12h", "24h"] },
+        "isDarkMode": { "type": "boolean" },
+        "billRate": { "type": "number" },
+        "earlyStartCutoff": { "type": "string", "maxLength": 16 },
+        "earlyEndCutoff": { "type": "string", "maxLength": 16 },
+        "earlyBonusAmount": { "type": "number" },
+        "latePenaltyAmount": { "type": "number" },
+        "freeLeaveBonusDays": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["userId", "basicSalary", "dailyDutyHours", "weeklyOff"]
     },
-    "MonthDataDoc": {
-      "title": "MonthDataDoc",
-      "description": "Monthly attendance, daily time records, incentives, and salary data",
+    "UserItemsListDoc": {
+      "title": "UserItemsListDoc",
+      "description": "User specific tracker list (advances/loans or expense claims)",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "monthName": { "type": "string" },
-        "date": { "type": "string" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "items": { "type": "array" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["userId", "items"]
+    },
+    "MonthDataDoc": {
+      "title": "MonthDataDoc",
+      "description": "Monthly attendance, daily time records, incentives, notes, and salary data",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "monthName": { "type": "string", "maxLength": 24 },
+        "date": { "type": "string", "maxLength": 32 },
         "sections": { "type": "array" },
         "dailyEntries": { "type": "object" },
+        "dailyNotes": { "type": "object" },
         "manualHolidays": { "type": "array" },
         "manualLeaves": { "type": "array" },
+        "manualHalfDays": { "type": "array" },
         "billCount": { "type": "number" },
         "salaryData": { "type": "object" },
-        "lastSavedAt": { "type": "string" },
-        "updatedAt": { "type": "string" }
+        "lastSavedAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["userId", "monthName", "date"]
     },
@@ -56,30 +94,39 @@
       "description": "Overall app state backup including selected month and all months data",
       "type": "object",
       "properties": {
-        "selectedMonth": { "type": "string" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "selectedMonth": { "type": "string", "maxLength": 24 },
         "months": { "type": "object" },
         "salarySettings": { "type": "object" },
-        "updatedAt": { "type": "string" }
+        "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["selectedMonth"]
     }
   },
   "firestore": {
+    "/admins/{userId}": {
+      "schema": "AdminMarker",
+      "description": "Trusted admin access marker documents"
+    },
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "Authenticated user profile"
+      "description": "Authenticated user profile and staff metadata"
     },
-    "/users/{userId}/settings/salary": {
+    "/users/{userId}/settings/{settingId}": {
       "schema": "SalarySettingsDoc",
-      "description": "User specific salary settings"
+      "description": "User specific salary settings, advance/loan list, and expense claims"
     },
     "/users/{userId}/months/{monthName}": {
       "schema": "MonthDataDoc",
-      "description": "Monthly time records and attendance logs"
+      "description": "Monthly time records, attendance logs, notes, and salary data"
+    },
+    "/users/{userId}/overview/{docId}": {
+      "schema": "OverallAppDataDoc",
+      "description": "Per-user full state backup"
     },
     "/app_data/{docId}": {
       "schema": "OverallAppDataDoc",
-      "description": "Overall application state and backup"
+      "description": "Legacy overall application state document"
     }
   }
 }

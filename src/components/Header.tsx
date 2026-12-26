@@ -9,6 +9,7 @@ interface HeaderProps {
   activeTab?: MobileTab;
   subViewOrigin?: 'home' | 'profile';
   onChangeTab?: (tab: MobileTab) => void;
+  isAdmin?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -17,6 +18,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab = 'home',
   subViewOrigin = 'home',
   onChangeTab,
+  isAdmin = false,
 }) => {
   const formattedMonth =
     selectedMonth.charAt(0).toUpperCase() + selectedMonth.slice(1).toLowerCase();
@@ -56,6 +58,15 @@ export const Header: React.FC<HeaderProps> = ({
       label: 'Profile',
       isActive: activeTab === 'profile' || isProfileSubView,
     },
+    ...(isAdmin
+      ? [
+          {
+            id: 'admin' as MobileTab,
+            label: 'Admin',
+            isActive: activeTab === 'admin',
+          },
+        ]
+      : []),
   ];
 
   return (

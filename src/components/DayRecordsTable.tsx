@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DayRecord, MonthData, SalarySettings, TimeEntry } from '../types';
 import { calculateEarlyIncentive, calculateTotalDuration, formatSignedOtMinutes, formatTotalMinutes, isLateArrivalAfter940 } from '../utils/timeCalculator';
 import { getDaysInMonth, getYearFromDate, isPastOrToday, isSunday } from '../utils/dateUtils';
@@ -56,8 +56,31 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
   const dutyMins = parseDutyHoursToMinutes(dailyDutyHours);
   const halfDutyMinsThreshold = Math.floor(dutyMins / 2);
 
-  // Default to modern cards view
-  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  // Default to Table view on PC (>= 1024px) and Cards view on mobile/tablet
+  const hasUserToggledViewRef = useRef(false);
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>(() => {
+    if (typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches) {
+      return 'table';
+    }
+    return 'cards';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (!hasUserToggledViewRef.current) {
+        setViewMode(e.matches ? 'table' : 'cards');
+      }
+    };
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  const handleSelectViewMode = (mode: 'cards' | 'table') => {
+    hasUserToggledViewRef.current = true;
+    setViewMode(mode);
+  };
   type LogFilter = 'all' | 'worked' | 'leave' | 'holiday' | 'half';
   const [statusFilter, setStatusFilter] = useState<LogFilter>('all');
   const [earningsModalData, setEarningsModalData] = useState<{
@@ -344,7 +367,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
             <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200/75">
               <button
                 type="button"
-                onClick={() => setViewMode('table')}
+                onClick={() => handleSelectViewMode('table')}
                 className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                   viewMode === 'table'
                     ? 'bg-white text-[#090D16] shadow-2xs ring-1 ring-slate-200/70'
@@ -357,7 +380,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('cards')}
+                onClick={() => handleSelectViewMode('cards')}
                 className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                   viewMode === 'cards'
                     ? 'bg-white text-[#090D16] shadow-2xs ring-1 ring-slate-200/70'
@@ -444,7 +467,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
           </div>
         ) : viewMode === 'cards' ? (
           /* MODERN EXECUTIVE CARDS VIEW */
-          <div className="space-y-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 items-stretch">
             {filteredDaysList.map((entry) => {
               const isSun = isSunday(entry.dayNumber, selectedMonth, currentYear);
               const isManualHol = manualHolidays.includes(entry.dayNumber);

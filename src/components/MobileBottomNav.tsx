@@ -1,7 +1,7 @@
 import React from 'react';
 import { CalendarDays, Clock, Home, User } from 'lucide-react';
 
-export type MobileTab = 'home' | 'attendance' | 'monthLog' | 'salary' | 'loans' | 'yearly' | 'planner' | 'expenses' | 'profile';
+export type MobileTab = 'home' | 'attendance' | 'monthLog' | 'salary' | 'loans' | 'yearly' | 'planner' | 'expenses' | 'profile' | 'admin';
 
 interface MobileBottomNavProps {
   activeTab: MobileTab;
@@ -11,7 +11,7 @@ interface MobileBottomNavProps {
   totalDaysCount?: number;
 }
 
-const SUB_VIEW_TABS: MobileTab[] = ['salary', 'loans', 'yearly', 'planner', 'expenses'];
+const SUB_VIEW_TABS: MobileTab[] = ['salary', 'loans', 'yearly', 'planner', 'expenses', 'admin'];
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,

@@ -17,7 +17,10 @@ import {
   getUserExpenseClaims,
   saveUserExpenseClaims,
   subscribeToExpenseClaims,
+  isUserAdmin,
+  syncUserProfile,
 } from './services/firebase';
+import { AdminDashboard } from './components/AdminDashboard';
 import { AdvanceLoanTracker } from './components/AdvanceLoanTracker';
 import { AuthModal } from './components/AuthModal';
 import { ConfirmationModal } from './components/ConfirmationModal';
@@ -240,7 +243,8 @@ export default function App() {
         s.mobileTab === 'loans' ||
         s.mobileTab === 'yearly' ||
         s.mobileTab === 'planner' ||
-        s.mobileTab === 'expenses';
+        s.mobileTab === 'expenses' ||
+        s.mobileTab === 'admin';
 
       if (s.isConfirmOpen) {
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
@@ -428,6 +432,9 @@ export default function App() {
 
       setCurrentUser(user);
       setAuthInitialized(true);
+      if (user) {
+        syncUserProfile(user).catch(() => {});
+      }
 
       if (user && user.uid) {
         setSyncStatus('syncing');
@@ -1990,9 +1997,9 @@ export default function App() {
   const activeNextEmptyIdx = findNextEmptySessionIndex(monthData.sections);
 
   return (
-    <div className="min-h-screen bg-[#F1F4F8] px-2.5 pt-2.5 sm:px-4 sm:pt-4 pb-[72px] xl:pb-3 flex flex-col w-full">
+    <div className="min-h-screen bg-[#F1F4F8] px-2.5 pt-2.5 sm:px-3 sm:pt-3 lg:px-0 lg:pt-0 pb-[72px] xl:pb-0 flex flex-col w-full">
       {/* 1. OVERALL APPLICATION CONTAINER */}
-      <div className="w-full max-w-[1480px] mx-auto bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 rounded-none sm:rounded-[26px] p-0 sm:p-4 sm:pb-2.5 xl:p-5 xl:pb-3 shadow-none sm:shadow-[0_1px_2px_rgba(9,13,22,0.03),0_18px_42px_-18px_rgba(9,13,22,0.1)] flex flex-col gap-3">
+      <div className="w-full flex-1 bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 lg:border-0 rounded-none sm:rounded-[20px] lg:rounded-none p-0 sm:p-4 sm:pb-3 lg:px-6 lg:py-4 xl:px-8 xl:py-5 shadow-none sm:shadow-[0_1px_2px_rgba(9,13,22,0.03),0_18px_42px_-18px_rgba(9,13,22,0.1)] lg:shadow-none flex flex-col gap-3.5">
         {/* 2. TOP HEADER */}
         <Header
           selectedMonth={currentMonth}
@@ -2002,6 +2009,7 @@ export default function App() {
           activeTab={mobileTab}
           subViewOrigin={subViewOrigin}
           onChangeTab={handleNavTabChange}
+          isAdmin={isUserAdmin(currentUser)}
         />
 
         {/* DAILY 7:30 PM TIME UPDATE REMINDER NOTIFICATION BANNER */}
@@ -2449,11 +2457,24 @@ export default function App() {
             onExportBackup={handleExportFullBackup}
             onImportBackup={handleImportFullBackup}
             onClearCurrentMonth={handleClearCurrentMonth}
+            isAdmin={isUserAdmin(currentUser)}
+            onGoToAdmin={() => openSubView('admin', 'profile')}
+          />
+        )}
+
+        {/* 3I. ADMIN DASHBOARD (Restricted strictly to Admin account) */}
+        {mobileTab === 'admin' && isUserAdmin(currentUser) && (
+          <AdminDashboard
+            currentUser={currentUser}
+            selectedMonth={currentMonth}
+            selectedYear={currentYear}
+            onChangeMonth={(m, y) => handleSelectMonth(m, y ?? currentYear)}
+            onBack={() => setMobileTab(subViewOrigin)}
           />
         )}
 
         {/* 4. FOOTER */}
-        <footer className="w-full -mt-1.5 pt-2 pb-0 border-t border-slate-200/75 flex items-center justify-center text-center text-[11px] leading-none text-slate-400 font-medium tracking-wide shrink-0">
+        <footer className="w-full mt-auto pt-3 pb-0.5 border-t border-slate-200/75 flex items-center justify-center text-center text-[11px] leading-none text-slate-400 font-medium tracking-wide shrink-0">
           <span className="font-display font-semibold text-slate-600">SalaryBro</span>
           <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
           <span>Powered by </span>
