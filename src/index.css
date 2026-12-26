@@ -156,7 +156,7 @@
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
@@ -167,7 +167,16 @@
   }
   100% {
     opacity: 1;
-    transform: scale(1) translate3d(0, 0, 0);
+    transform: none;
+  }
+}
+
+@keyframes sbBackdropFade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
   }
 }
 
@@ -178,7 +187,7 @@
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
@@ -201,15 +210,19 @@
 }
 
 .sb-fade-up {
-  animation: sbFadeUp 260ms var(--sb-ease) both;
+  animation: sbFadeUp 260ms var(--sb-ease) backwards;
 }
 
 .sb-pop-in {
-  animation: sbPopIn 220ms var(--sb-ease) both;
+  animation: sbPopIn 220ms var(--sb-ease) backwards;
+}
+
+.sb-backdrop-fade {
+  animation: sbBackdropFade 180ms var(--sb-ease) backwards;
 }
 
 .sb-slide-in-right {
-  animation: sbSlideInRight 260ms var(--sb-ease) both;
+  animation: sbSlideInRight 260ms var(--sb-ease) backwards;
 }
 
 .sb-bell-ring {
@@ -226,6 +239,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sb-fade-up,
   .sb-pop-in,
+  .sb-backdrop-fade,
   .sb-slide-in-right,
   .sb-bell-ring,
   .sb-shimmer {
@@ -668,6 +682,7 @@
     print-color-adjust: exact !important;
   }
 
+  body:has([data-sb-print-modal="true"]) > #root,
   body > #root > div > *:not([role="dialog"]):not([role="dialog"] *),
   aside,
   header,
@@ -675,5 +690,14 @@
   nav,
   .print\:hidden {
     display: none !important;
+  }
+
+  [data-sb-print-modal="true"] {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 }

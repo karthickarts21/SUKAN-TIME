@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { ModalPortal } from './ModalPortal';
 import { User as FirebaseUser } from 'firebase/auth';
 import {
   BarChart3,
@@ -129,13 +130,14 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/45 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-label="SalaryBro Menu"
-      onClick={onClose}
-    >
+    <ModalPortal onClose={onClose}>
+      <div
+        className="fixed inset-0 z-[90] flex justify-end bg-slate-950/50 backdrop-blur-[2px] sb-backdrop-fade"
+        role="dialog"
+        aria-modal="true"
+        aria-label="SalaryBro Menu"
+        onClick={onClose}
+      >
       <div
         className="w-[88vw] max-w-sm h-full bg-white border-l border-slate-200/90 shadow-2xl flex flex-col overflow-hidden sb-slide-in-right"
         onClick={(e) => e.stopPropagation()}
@@ -401,7 +403,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             </button>
           </section>
         </div>
+        </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

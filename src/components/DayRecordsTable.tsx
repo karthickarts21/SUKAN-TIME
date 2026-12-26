@@ -8,9 +8,12 @@ import {
   Clock,
   FileSpreadsheet,
   FileText,
+  IndianRupee,
   List,
   Trash2,
+  X,
 } from 'lucide-react';
+import { ModalPortal } from './ModalPortal';
 
 interface DayRecordsTableProps {
   selectedMonth: string;
@@ -1077,56 +1080,111 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
       </div>
 
       {earningsModalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200 p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-display text-base font-bold text-slate-900">
-                Earnings Breakdown — {earningsModalData.dateStr}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEarningsModalData(null)}
-                className="p-1 text-slate-400 hover:text-slate-900 rounded-lg cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="space-y-2.5 font-mono text-xs">
-              <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <div>
-                  <span className="text-slate-600 font-sans block">Basic Salary Earnings:</span>
-                  <span className="text-[10px] text-slate-400 font-sans">
-                    {earningsModalData.isHalfDay
-                      ? `Half Day (₹${formatRupee(perDaySalary)} ÷ 2)`
-                      : `₹${salaryCalc.basicSalary.toLocaleString('en-IN')} ÷ ${workingDays} working days`}
+        <ModalPortal onClose={() => setEarningsModalData(null)}>
+          <div
+            className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm sb-backdrop-fade"
+            onClick={() => setEarningsModalData(null)}
+          >
+            <div
+              className="bg-white border border-slate-200/90 rounded-3xl shadow-2xl w-full max-w-sm max-h-[90vh] flex flex-col overflow-hidden sb-pop-in"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="earnings-breakdown-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* HEADER */}
+              <div className="px-5 py-4 sb-hero-obsidian text-white flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                    <IndianRupee className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3
+                      id="earnings-breakdown-title"
+                      className="text-sm sm:text-[15px] font-bold text-white leading-tight truncate"
+                    >
+                      Earnings Breakdown
+                    </h3>
+                    <p className="text-[11px] text-slate-300 mt-0.5 leading-none">
+                      {earningsModalData.dateStr}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEarningsModalData(null)}
+                  className="w-8 h-8 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  aria-label="Close earnings breakdown"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* BODY */}
+              <div className="p-5 overflow-y-auto space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                  <div className="min-w-0">
+                    <span className="text-slate-700 font-semibold block">
+                      Basic Salary Earnings
+                    </span>
+                    <span className="text-[11px] text-slate-400 block mt-0.5 leading-snug">
+                      {earningsModalData.isHalfDay
+                        ? `Half Day (₹${formatRupee(perDaySalary)} ÷ 2)`
+                        : `₹${salaryCalc.basicSalary.toLocaleString('en-IN')} ÷ ${workingDays} working days`}
+                    </span>
+                  </div>
+                  <span className="font-bold text-sm text-[#090D16] tabular-nums shrink-0">
+                    ₹{formatRupee(earningsModalData.baseAmt)}
                   </span>
                 </div>
-                <span className="font-bold text-slate-900">₹{formatRupee(earningsModalData.baseAmt)}</span>
+
+                <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                  <span className="text-slate-700 font-semibold">
+                    Overtime (OT) Earnings
+                  </span>
+                  <span className="font-bold text-sm text-emerald-700 tabular-nums shrink-0">
+                    +₹{formatRupee(earningsModalData.otPay)}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                  <span className="text-slate-700 font-semibold">
+                    Early / Late Incentive
+                  </span>
+                  <span
+                    className={`font-bold text-sm tabular-nums shrink-0 ${
+                      earningsModalData.earlyInc >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                    }`}
+                  >
+                    {earningsModalData.earlyInc >= 0
+                      ? `+₹${formatRupee(earningsModalData.earlyInc)}`
+                      : `-₹${formatRupee(Math.abs(earningsModalData.earlyInc))}`}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <span className="text-sm font-extrabold text-[#090D16]">
+                    Total Day Earnings
+                  </span>
+                  <span className="text-base font-extrabold text-emerald-700 tabular-nums shrink-0">
+                    ₹{formatRupee(earningsModalData.totalEarnings)}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-600 font-sans">Overtime (OT) Earnings:</span>
-                <span className="font-bold text-emerald-700">+₹{formatRupee(earningsModalData.otPay)}</span>
-              </div>
-              <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-600 font-sans">Early / Late Incentive:</span>
-                <span className={`font-bold ${earningsModalData.earlyInc >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                  {earningsModalData.earlyInc >= 0 ? `+₹${formatRupee(earningsModalData.earlyInc)}` : `-₹${formatRupee(Math.abs(earningsModalData.earlyInc))}`}
-                </span>
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t-2 border-slate-200 text-sm font-extrabold">
-                <span className="text-[#090D16]">Total Day Earnings:</span>
-                <span className="text-emerald-700 tabular-nums">₹{formatRupee(earningsModalData.totalEarnings)}</span>
+
+              {/* FOOTER */}
+              <div className="px-5 pb-5 pt-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEarningsModalData(null)}
+                  className="w-full py-2.5 sb-btn-primary rounded-xl text-xs font-bold cursor-pointer"
+                >
+                  Close
+                </button>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setEarningsModalData(null)}
-              className="w-full py-2.5 sb-btn-primary rounded-xl text-xs font-bold cursor-pointer"
-            >
-              Close
-            </button>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </aside>
   );

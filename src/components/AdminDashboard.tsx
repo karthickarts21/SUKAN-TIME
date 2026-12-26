@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ModalPortal } from './ModalPortal';
 import { User as FirebaseUser } from 'firebase/auth';
 import * as XLSX from 'xlsx';
 import {
@@ -520,9 +521,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return (
       <div className="w-full flex flex-col gap-4 sb-fade-up">
         {toastMsg && (
-          <div className="fixed bottom-20 xl:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#090D16] text-white text-xs font-semibold shadow-xl sb-pop-in">
-            {toastMsg}
-          </div>
+          <ModalPortal lockScroll={false}>
+            <div className="fixed bottom-20 xl:bottom-6 left-1/2 -translate-x-1/2 z-[95] px-4 py-2.5 rounded-xl bg-[#090D16] text-white text-xs font-semibold shadow-xl sb-pop-in">
+              {toastMsg}
+            </div>
+          </ModalPortal>
         )}
 
         {/* Back & Staff Header Card */}
@@ -888,8 +891,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   function renderEditModal() {
     if (!editingStaff) return null;
     return (
-      <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-        <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col sb-pop-in">
+      <ModalPortal onClose={() => setEditingStaff(null)}>
+        <div
+          className="fixed inset-0 z-[90] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 sb-backdrop-fade"
+          onClick={() => setEditingStaff(null)}
+        >
+          <div
+            className="w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col sb-pop-in"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <div>
               <h3 className="text-base font-extrabold text-[#090D16] leading-tight">
@@ -1062,8 +1074,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
             </div>
           </form>
+          </div>
         </div>
-      </div>
+      </ModalPortal>
     );
   }
 
@@ -1073,9 +1086,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   return (
     <div className="w-full flex flex-col gap-4 sb-fade-up">
       {toastMsg && (
-        <div className="fixed bottom-20 xl:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#090D16] text-white text-xs font-semibold shadow-xl sb-pop-in">
-          {toastMsg}
-        </div>
+        <ModalPortal lockScroll={false}>
+          <div className="fixed bottom-20 xl:bottom-6 left-1/2 -translate-x-1/2 z-[95] px-4 py-2.5 rounded-xl bg-[#090D16] text-white text-xs font-semibold shadow-xl sb-pop-in">
+            {toastMsg}
+          </div>
+        </ModalPortal>
       )}
 
       {/* HEADER CARD */}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ModalPortal } from './ModalPortal';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -329,17 +330,18 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
     'w-full h-10 px-3.5 bg-[#F7F9FC] hover:bg-white focus:bg-white border border-slate-200 focus:border-[#090D16] focus:ring-2 focus:ring-slate-900/10 rounded-xl text-sm font-semibold text-[#090D16] tabular-nums outline-none transition-all';
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[#F1F4F8] sm:bg-slate-950/60 sm:backdrop-blur-sm flex sm:items-center sm:justify-center overflow-hidden sm:p-5"
-      onClick={handleRequestClose}
-    >
+    <ModalPortal onClose={showDiscardConfirm ? undefined : handleRequestClose}>
       <div
-        className="w-full h-full sm:h-[82vh] sm:max-h-[720px] sm:max-w-[920px] bg-white sm:border sm:border-slate-200/90 sm:rounded-3xl sm:shadow-2xl flex flex-col overflow-hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Settings"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[90] bg-[#F1F4F8] sm:bg-slate-950/60 sm:backdrop-blur-sm flex sm:items-center sm:justify-center overflow-hidden sm:p-5 sb-backdrop-fade"
+        onClick={handleRequestClose}
       >
+        <div
+          className="w-full h-full sm:h-[82vh] sm:max-h-[720px] sm:max-w-[920px] bg-white sm:border sm:border-slate-200/90 sm:rounded-3xl sm:shadow-2xl flex flex-col overflow-hidden sb-pop-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Settings"
+          onClick={(e) => e.stopPropagation()}
+        >
         {/* TOP HEADER */}
         <header className="px-4 sm:px-6 py-4 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0 bg-white">
           <div className="flex items-center gap-3 min-w-0">
@@ -1158,49 +1160,55 @@ export const SalarySettingsModal: React.FC<SalarySettingsModalProps> = ({
 
       {/* UNSAVED CHANGES CONFIRMATION */}
       {showDiscardConfirm && (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
-          onClick={() => setShowDiscardConfirm(false)}
-        >
+        <ModalPortal onClose={() => setShowDiscardConfirm(false)}>
           <div
-            className="w-full max-w-sm bg-white rounded-2xl p-5 shadow-2xl border border-slate-200/90 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm sb-backdrop-fade"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowDiscardConfirm(false);
+            }}
           >
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/80 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5" />
+            <div
+              className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl border border-slate-200/90 space-y-4 sb-pop-in"
+              onClick={(e) => e.stopPropagation()}
+              role="alertdialog"
+              aria-modal="true"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/80 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#090D16]">Discard Changes?</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    You have unsaved changes in Settings. Discard them?
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#090D16]">Discard Changes?</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  You have unsaved changes in Settings. Discard them?
-                </p>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDiscardConfirm(false)}
+                  className="flex-1 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer"
+                >
+                  Keep Editing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDiscardConfirm(false);
+                    onClose();
+                  }}
+                  className="flex-1 py-2.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors cursor-pointer"
+                >
+                  Discard
+                </button>
               </div>
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowDiscardConfirm(false)}
-                className="flex-1 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors cursor-pointer"
-              >
-                Keep Editing
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDiscardConfirm(false);
-                  onClose();
-                }}
-                className="flex-1 py-2.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors cursor-pointer"
-              >
-                Discard
-              </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
-    </div>
+      </div>
+    </ModalPortal>
   );
 };

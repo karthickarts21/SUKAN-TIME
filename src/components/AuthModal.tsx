@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ModalPortal } from './ModalPortal';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -148,16 +149,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     (currentUser?.email ? currentUser.email.split('@')[0] : 'SalaryBro Member');
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/55 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <ModalPortal onClose={onClose}>
       <div
-        className="bg-white border border-slate-200/90 rounded-3xl shadow-2xl w-full max-w-md overflow-hidden sb-pop-in"
-        role="dialog"
-        aria-modal="true"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm sb-backdrop-fade"
+        onClick={onClose}
       >
+        <div
+          className="bg-white border border-slate-200/90 rounded-3xl shadow-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden sb-pop-in"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => e.stopPropagation()}
+        >
         {/* HEADER */}
         <div className="px-5 py-4 flex items-center justify-between sb-hero-obsidian text-white">
           <div className="flex items-center gap-3 min-w-0">
@@ -188,7 +190,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         {/* BODY */}
-        <div className="p-5 space-y-4 text-xs">
+        <div className="p-5 overflow-y-auto space-y-4 text-xs">
           {errorMsg && (
             <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl flex items-start gap-2 sb-pop-in">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -378,7 +380,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </form>
           )}
         </div>
+        </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

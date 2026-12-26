@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Check } from 'lucide-react';
+import { ModalPortal } from './ModalPortal';
 
 interface SavedSuccessAnimationProps {
   show: boolean;
@@ -29,14 +30,15 @@ export const SavedSuccessAnimation: React.FC<SavedSuccessAnimationProps> = ({
   if (!show) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 backdrop-blur-sm transition-opacity duration-300"
-      onClick={onDismiss}
-    >
+    <ModalPortal onClose={onDismiss} lockScroll={false}>
       <div
-        className="bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200/80 flex flex-col items-center text-center max-w-xs w-full transform transition-all duration-300 scale-100 animate-in fade-in zoom-in-95"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/35 backdrop-blur-sm sb-backdrop-fade"
+        onClick={onDismiss}
       >
+        <div
+          className="bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200/80 flex flex-col items-center text-center max-w-xs w-full sb-pop-in"
+          onClick={(e) => e.stopPropagation()}
+        >
         {/* ANIMATED LOGO WITH SUCCESS BADGE */}
         <div className="relative mb-3.5 flex items-center justify-center">
           <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-emerald-200/80 shadow-sm p-2 flex items-center justify-center relative">
@@ -108,7 +110,8 @@ export const SavedSuccessAnimation: React.FC<SavedSuccessAnimationProps> = ({
             )}
           </div>
         )}
+        </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

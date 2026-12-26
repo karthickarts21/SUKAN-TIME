@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ModalPortal } from './ModalPortal';
 import {
   AlertTriangle,
   Award,
@@ -64,13 +65,18 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
   if (!canGenerateSlip) {
     const isNotFinished = !isLastDayCompleted;
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm animate-in fade-in duration-200">
+      <ModalPortal onClose={onClose}>
         <div
-          className="bg-white border border-slate-200/90 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200"
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="salary-slip-warning-title"
+          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm sb-backdrop-fade"
+          onClick={onClose}
         >
+          <div
+            className="bg-white border border-slate-200/90 rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden sb-pop-in"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="salary-slip-warning-title"
+            onClick={(e) => e.stopPropagation()}
+          >
           {/* WARNING HEADER */}
           <div className="px-4 py-3.5 border-b border-amber-200/80 bg-amber-50/90 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -148,8 +154,9 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
               Got It
             </button>
           </div>
+          </div>
         </div>
-      </div>
+      </ModalPortal>
     );
   }
 
@@ -201,12 +208,18 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/55 backdrop-blur-sm animate-in fade-in duration-200 print:p-0 print:m-0 print:static print:bg-white print:z-auto print:block">
+    <ModalPortal onClose={onClose}>
       <div
-        className="bg-white border border-slate-200/90 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 print:border-none print:shadow-none print:rounded-none print:max-h-none print:max-w-none print:overflow-visible print:w-full print:m-0 print:p-0"
-        role="dialog"
-        aria-modal="true"
+        data-sb-print-modal="true"
+        className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm sb-backdrop-fade print:p-0 print:m-0 print:static print:bg-white print:z-auto print:block"
+        onClick={onClose}
       >
+        <div
+          className="bg-white border border-slate-200/90 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden sb-pop-in print:border-none print:shadow-none print:rounded-none print:max-h-none print:max-w-none print:overflow-visible print:w-full print:m-0 print:p-0"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => e.stopPropagation()}
+        >
         {/* MODAL ACTION BAR (NOT VISIBLE WHEN PRINTED) */}
         <div className="px-4 sm:px-6 py-3.5 border-b border-white/10 flex items-center justify-between sb-hero-obsidian text-white shrink-0 print:hidden">
           <div className="flex items-center gap-2.5">
@@ -586,7 +599,8 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
             </div>
           </div>
         </div>
+        </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

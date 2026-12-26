@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { ModalPortal } from './ModalPortal';
 
 interface ConfirmationModalProps {
   isOpen: boolean;
@@ -25,14 +26,17 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm"
-      onClick={onCancel}
-    >
+    <ModalPortal onClose={onCancel}>
       <div
-        className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-6 space-y-4"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm sb-backdrop-fade"
+        onClick={onCancel}
       >
+        <div
+          className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/90 p-6 space-y-4 max-h-[90vh] overflow-y-auto sb-pop-in"
+          role="alertdialog"
+          aria-modal="true"
+          onClick={(e) => e.stopPropagation()}
+        >
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
             <div
@@ -80,7 +84,8 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             {confirmLabel}
           </button>
         </div>
+        </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 };

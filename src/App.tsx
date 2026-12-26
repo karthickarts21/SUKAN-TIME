@@ -1997,10 +1997,10 @@ export default function App() {
   const activeNextEmptyIdx = findNextEmptySessionIndex(monthData.sections);
 
   return (
-    <div className="min-h-screen bg-[#F1F4F8] px-2.5 pt-2.5 sm:px-3 sm:pt-3 lg:px-0 lg:pt-0 pb-[72px] xl:pb-0 flex flex-col w-full">
+    <div className="min-h-screen bg-[#F1F4F8] px-2.5 pt-2.5 sm:px-3 sm:pt-3 xl:px-0 xl:pt-0 pb-[72px] xl:pb-0 flex flex-col w-full">
       {/* 1. OVERALL APPLICATION CONTAINER */}
-      <div className="w-full flex-1 bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 lg:border-0 rounded-none sm:rounded-[20px] lg:rounded-none p-0 sm:p-4 sm:pb-3 lg:px-6 lg:py-4 xl:px-8 xl:py-5 shadow-none sm:shadow-[0_1px_2px_rgba(9,13,22,0.03),0_18px_42px_-18px_rgba(9,13,22,0.1)] lg:shadow-none flex flex-col gap-3.5">
-        {/* 2. TOP HEADER */}
+      <div className="flex-1 min-w-0 w-full bg-transparent sm:bg-white border-0 sm:border sm:border-slate-200/80 xl:border-0 rounded-none sm:rounded-[20px] xl:rounded-none p-0 sm:p-4 sm:pb-3 lg:px-6 lg:py-4 xl:px-7 xl:py-4 shadow-none sm:shadow-[0_1px_2px_rgba(9,13,22,0.03),0_18px_42px_-18px_rgba(9,13,22,0.1)] xl:shadow-none flex flex-col gap-4">
+        {/* 2. TOP HEADER / FLOATING PC COMMAND BAR */}
         <Header
           selectedMonth={currentMonth}
           selectedYear={currentYear}
@@ -2010,6 +2010,9 @@ export default function App() {
           subViewOrigin={subViewOrigin}
           onChangeTab={handleNavTabChange}
           isAdmin={isUserAdmin(currentUser)}
+          currentUser={currentUser}
+          onOpenSettings={() => setIsSalaryModalOpen(true)}
+          onOpenSalarySlip={() => setIsSalarySlipOpen(true)}
         />
 
         {/* DAILY 7:30 PM TIME UPDATE REMINDER NOTIFICATION BANNER */}
@@ -2104,15 +2107,10 @@ export default function App() {
           />
         )}
 
-        {/* 3B. ATTENDANCE & MONTH LOG WORKSPACE */}
-        {(mobileTab === 'attendance' || mobileTab === 'monthLog') && (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 xl:items-stretch">
-            {/* LEFT COLUMN: Date Selector, Daily Work Sessions, Total Time */}
-            <div
-              className={`${
-                mobileTab === 'attendance' ? 'flex' : 'hidden'
-              } xl:flex xl:col-span-8 flex-col gap-3`}
-            >
+        {/* 3B. DAILY ATTENDANCE WORKSPACE */}
+        {mobileTab === 'attendance' && (
+          <div className="w-full flex flex-col gap-3">
+            <div className="flex flex-col gap-3 w-full">
               {/* DATE SELECTOR (DAYS 1 TO 31) */}
               <DateSelector
                 currentDate={monthData.date}
@@ -2320,33 +2318,29 @@ export default function App() {
                 onSave={handleExplicitSave}
               />
             </div>
+          </div>
+        )}
 
-            {/* RIGHT COLUMN: Monthly Daily Logs (Matches exact desktop left-column height via CSS Grid) */}
-            <div
-              className={`${
-                mobileTab === 'monthLog' ? 'flex' : 'hidden'
-              } xl:flex xl:col-span-4 xl:relative flex-col`}
-            >
-              <div className="w-full flex flex-col flex-1 xl:absolute xl:inset-0">
-                <DayRecordsTable
-                  selectedMonth={currentMonth}
-                  monthData={monthData}
-                  settings={salarySettings}
-                  dailyEntries={monthData.dailyEntries || {}}
-                  manualHolidays={monthData.manualHolidays || []}
-                  manualLeaves={monthData.manualLeaves || []}
-                  manualHalfDays={monthData.manualHalfDays || []}
-                  onToggleHoliday={handleToggleHoliday}
-                  onToggleLeave={handleToggleLeave}
-                  currentSections={monthData.sections}
-                  currentDate={monthData.date}
-                  dailyDutyHours={salarySettings.dailyDutyHours}
-                  onSaveDayRecord={handleSaveDayRecord}
-                  onDeleteDayRecord={handleDeleteDayRecord}
-                  onLoadDayRecordToSheet={handleLoadDayRecordToSheet}
-                />
-              </div>
-            </div>
+        {/* 3B-2. MONTHLY LOG WORKSPACE (Dedicated Log Tab) */}
+        {mobileTab === 'monthLog' && (
+          <div className="w-full flex flex-col flex-1 min-h-0">
+            <DayRecordsTable
+              selectedMonth={currentMonth}
+              monthData={monthData}
+              settings={salarySettings}
+              dailyEntries={monthData.dailyEntries || {}}
+              manualHolidays={monthData.manualHolidays || []}
+              manualLeaves={monthData.manualLeaves || []}
+              manualHalfDays={monthData.manualHalfDays || []}
+              onToggleHoliday={handleToggleHoliday}
+              onToggleLeave={handleToggleLeave}
+              currentSections={monthData.sections}
+              currentDate={monthData.date}
+              dailyDutyHours={salarySettings.dailyDutyHours}
+              onSaveDayRecord={handleSaveDayRecord}
+              onDeleteDayRecord={handleDeleteDayRecord}
+              onLoadDayRecordToSheet={handleLoadDayRecordToSheet}
+            />
           </div>
         )}
 
