@@ -90,11 +90,72 @@ import {
 } from './utils/reminder';
 import { BellRing, Check, Copy, Palmtree, Plus, RotateCcw, StickyNote, UserX, X } from 'lucide-react';
 
+const VALID_TABS: MobileTab[] = [
+  'home',
+  'attendance',
+  'monthLog',
+  'salary',
+  'loans',
+  'yearly',
+  'planner',
+  'expenses',
+  'profile',
+  'admin',
+];
+
+const ACTIVE_TAB_STORAGE_KEY = 'SALARYBRO_ACTIVE_TAB';
+const SUBVIEW_ORIGIN_STORAGE_KEY = 'SALARYBRO_SUBVIEW_ORIGIN';
+
+function getInitialActiveTab(): MobileTab {
+  try {
+    const hashTab = window.location.hash.replace(/^#\/?/, '').trim() as MobileTab;
+    if (VALID_TABS.includes(hashTab)) {
+      return hashTab;
+    }
+    const storedTab = localStorage.getItem(ACTIVE_TAB_STORAGE_KEY) as MobileTab | null;
+    if (storedTab && VALID_TABS.includes(storedTab)) {
+      return storedTab;
+    }
+  } catch {
+    // Ignore storage/location errors in restricted environments
+  }
+  return 'home';
+}
+
+function getInitialSubViewOrigin(): 'home' | 'profile' {
+  try {
+    const stored = localStorage.getItem(SUBVIEW_ORIGIN_STORAGE_KEY);
+    if (stored === 'home' || stored === 'profile') {
+      return stored;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'home';
+}
+
 export default function App() {
   const [appState, setAppState] = useState(() => loadStorage());
   const [lastSavedNotice, setLastSavedNotice] = useState<string>('');
-  const [mobileTab, setMobileTab] = useState<MobileTab>('home');
-  const [subViewOrigin, setSubViewOrigin] = useState<'home' | 'profile'>('home');
+  const [mobileTab, setMobileTab] = useState<MobileTab>(() => getInitialActiveTab());
+  const [subViewOrigin, setSubViewOrigin] = useState<'home' | 'profile'>(() =>
+    getInitialSubViewOrigin()
+  );
+
+  // Persist active tab & sub-view origin so refreshing keeps the user on the same page
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, mobileTab);
+      localStorage.setItem(SUBVIEW_ORIGIN_STORAGE_KEY, subViewOrigin);
+      const targetHash = mobileTab === 'home' ? '' : `#${mobileTab}`;
+      if (window.location.hash !== targetHash) {
+        const nextUrl = `${window.location.pathname}${window.location.search}${targetHash}`;
+        window.history.replaceState(window.history.state, '', nextUrl);
+      }
+    } catch {
+      // Ignore storage/history errors
+    }
+  }, [mobileTab, subViewOrigin]);
 
   const openSubView = (tab: MobileTab, origin: 'home' | 'profile') => {
     setSubViewOrigin(origin);
@@ -130,6 +191,13 @@ export default function App() {
       return () => clearTimeout(timer);
     }
   }, [authInitialized, currentUser]);
+
+  // Redirect away from admin tab only after auth finishes initializing
+  useEffect(() => {
+    if (authInitialized && mobileTab === 'admin' && !isUserAdmin(currentUser)) {
+      setMobileTab('home');
+    }
+  }, [authInitialized, mobileTab, currentUser]);
 
   // Salary Settings, Advances/Loans, Expenses, Menu & Daily Reminder state
   const [salarySettings, setSalarySettings] = useState<SalarySettings>(() => loadSalarySettings());
@@ -2457,7 +2525,12 @@ export default function App() {
         )}
 
         {/* 3I. ADMIN DASHBOARD (Restricted strictly to Admin account) */}
-        {mobileTab === 'admin' && isUserAdmin(currentUser) && (
+        {mobileTab === 'admin' && !authInitialized && (
+          <div className="w-full py-16 flex items-center justify-center">
+            <div className="w-6 h-6 rounded-full border-2 border-slate-300 border-t-[#090D16] animate-spin" />
+          </div>
+        )}
+        {mobileTab === 'admin' && authInitialized && isUserAdmin(currentUser) && (
           <AdminDashboard
             currentUser={currentUser}
             selectedMonth={currentMonth}
