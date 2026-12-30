@@ -225,6 +225,7 @@ export interface StaffProfile {
   designation?: string;
   role?: UserRole;
   isActive?: boolean;
+  mergedIntoUid?: string;
   createdAt?: string;
   updatedAt?: string;
 }

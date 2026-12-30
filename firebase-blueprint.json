@@ -24,6 +24,7 @@
         "designation": { "type": "string", "maxLength": 80 },
         "role": { "type": "string", "enum": ["admin", "staff"] },
         "isActive": { "type": "boolean" },
+        "mergedIntoUid": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "maxLength": 64 },
         "updatedAt": { "type": "string", "maxLength": 64 }
       },

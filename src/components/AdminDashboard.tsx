@@ -41,6 +41,8 @@ import {
   checkAdminDocAccess,
   fetchAllStaffSummaries,
   fetchStaffFullDetail,
+  mergeDuplicateStaffAccounts,
+  normalizeEmailForMatch,
   saveUserSalarySettings,
   sendVerificationToCurrentUser,
   updateStaffProfileByAdmin,
@@ -115,6 +117,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [verifyCooldown, setVerifyCooldown] = useState<number>(0);
   const [copiedUid, setCopiedUid] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string>('');
+
+  // Duplicate Email Merge modal state
+  const [mergeGroup, setMergeGroup] = useState<{
+    canonicalEmail: string;
+    accounts: AdminStaffSummary[];
+  } | null>(null);
+  const [primaryMergeUid, setPrimaryMergeUid] = useState<string>('');
+  const [isMerging, setIsMerging] = useState<boolean>(false);
 
   useEffect(() => {
     if (verifyCooldown <= 0) return;
@@ -402,13 +412,78 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return ['ALL', ...Array.from(set).sort()];
   }, [staffList]);
 
+  // Detect duplicate email groups (excluding already-merged secondary accounts)
+  const duplicateEmailGroups = useMemo(() => {
+    const groups = new Map<string, AdminStaffSummary[]>();
+    for (const s of staffList) {
+      if (s.profile.mergedIntoUid) continue;
+      const key = normalizeEmailForMatch(s.profile.email);
+      if (!key) continue;
+      const existing = groups.get(key) || [];
+      existing.push(s);
+      groups.set(key, existing);
+    }
+    return Array.from(groups.entries())
+      .filter(([, arr]) => arr.length > 1)
+      .map(([canonicalEmail, accounts]) => ({ canonicalEmail, accounts }));
+  }, [staffList]);
+
+  const handleOpenMergeModal = (group: {
+    canonicalEmail: string;
+    accounts: AdminStaffSummary[];
+  }) => {
+    // Prefer the account that already has month data or latest updatedAt as default Primary
+    const sorted = [...group.accounts].sort((a, b) => {
+      if (a.hasMonthData !== b.hasMonthData) return a.hasMonthData ? -1 : 1;
+      const aEntries = Object.keys(a.monthData.dailyEntries || {}).length;
+      const bEntries = Object.keys(b.monthData.dailyEntries || {}).length;
+      if (aEntries !== bEntries) return bEntries - aEntries;
+      return (b.profile.updatedAt || '').localeCompare(a.profile.updatedAt || '');
+    });
+    setMergeGroup(group);
+    setPrimaryMergeUid(sorted[0]?.profile.uid || '');
+  };
+
+  const handleConfirmMerge = async () => {
+    if (!mergeGroup || !primaryMergeUid) return;
+    const secondaries = mergeGroup.accounts.filter(
+      (a) => a.profile.uid !== primaryMergeUid
+    );
+    if (secondaries.length === 0) return;
+
+    setIsMerging(true);
+    try {
+      let totalDays = 0;
+      let totalLoans = 0;
+      let totalExpenses = 0;
+      for (const sec of secondaries) {
+        const res = await mergeDuplicateStaffAccounts(primaryMergeUid, sec.profile.uid);
+        totalDays += res.daysAdded;
+        totalLoans += res.loansAdded;
+        totalExpenses += res.expensesAdded;
+      }
+      setMergeGroup(null);
+      showToast(
+        `Merged successfully! (+${totalDays} days, +${totalLoans} loans, +${totalExpenses} claims preserved)`
+      );
+      await loadStaff();
+    } catch (err) {
+      console.error('Duplicate account merge failed:', err);
+      showToast('Could not merge accounts right now. Please try again.');
+    } finally {
+      setIsMerging(false);
+    }
+  };
+
   const filteredStaff = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return enrichedStaff.filter(({ item, calc }) => {
-      const isActive = item.profile.isActive !== false;
+      const isMerged = Boolean(item.profile.mergedIntoUid);
+      const isActive = item.profile.isActive !== false && !isMerged;
+      if (statusFilter === 'all' && isMerged) return false;
       if (statusFilter === 'active' && !isActive) return false;
       if (statusFilter === 'inactive' && isActive) return false;
-      if (statusFilter === 'leaves' && calc.leaveDays <= 0) return false;
+      if (statusFilter === 'leaves' && (isMerged || calc.leaveDays <= 0)) return false;
       if (departmentFilter !== 'ALL' && (item.profile.department || '').trim() !== departmentFilter) {
         return false;
       }
@@ -1249,6 +1324,46 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* HERO PAYROLL SUMMARY */}
       {errorState === 'none' && (
         <>
+          {/* DUPLICATE EMAIL ACCOUNT MERGE BANNER */}
+          {duplicateEmailGroups.length > 0 && (
+            <section className="rounded-2xl bg-amber-50 border border-amber-200/90 p-4 flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-extrabold text-amber-950">
+                    Duplicate Email Accounts Found ({duplicateEmailGroups.length})
+                  </h3>
+                  <p className="text-xs text-amber-800/90 mt-0.5 leading-relaxed">
+                    Merge duplicate accounts sharing the same email ID safely — all attendance, loans, expenses, and settings are combined with zero data loss.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                {duplicateEmailGroups.map((group) => (
+                  <div
+                    key={group.canonicalEmail}
+                    className="bg-white border border-amber-200/80 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-xs font-bold text-[#090D16] break-all block">
+                        {group.canonicalEmail}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {group.accounts.length} accounts linked to this email
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenMergeModal(group)}
+                      className="px-3.5 py-1.5 rounded-xl sb-btn-primary text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      Review &amp; Merge
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="sb-hero-obsidian rounded-2xl p-5 text-white">
             <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
               <div className="col-span-2 lg:col-span-2">
@@ -1643,6 +1758,115 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Edit Staff Modal */}
       {editingStaff && renderEditModal()}
+
+      {/* Merge Duplicate Email Accounts Modal */}
+      {mergeGroup && (
+        <ModalPortal onClose={isMerging ? undefined : () => setMergeGroup(null)}>
+          <div
+            className="fixed inset-0 z-[90] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 sb-backdrop-fade"
+            onClick={() => !isMerging && setMergeGroup(null)}
+          >
+            <div
+              className="w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col sb-pop-in"
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-4 sb-hero-obsidian text-white flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <h3 className="text-base font-extrabold leading-tight">
+                    Merge Duplicate Accounts
+                  </h3>
+                  <p className="text-[11px] text-slate-300 mt-0.5 break-all">
+                    {mergeGroup.canonicalEmail}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => !isMerging && setMergeGroup(null)}
+                  className="w-8 h-8 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto space-y-4 text-xs">
+                <p className="text-slate-600 leading-relaxed">
+                  Select the <strong>Primary Account</strong> to keep active. All attendance days, notes, loans, expenses, and missing settings from the other account(s) will be safely merged into it. Original history is never deleted.
+                </p>
+
+                <div className="space-y-2.5">
+                  {mergeGroup.accounts.map((acc) => {
+                    const selected = primaryMergeUid === acc.profile.uid;
+                    const dayCount = Object.keys(acc.monthData.dailyEntries || {}).length;
+                    return (
+                      <button
+                        key={acc.profile.uid}
+                        type="button"
+                        onClick={() => setPrimaryMergeUid(acc.profile.uid)}
+                        className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/30'
+                            : 'bg-slate-50 border-slate-200 hover:bg-white'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-bold text-[#090D16] block truncate">
+                              {getStaffDisplayName(acc.profile)}
+                            </span>
+                            <span className="text-[11px] text-slate-500 break-all block mt-0.5">
+                              {acc.profile.email}
+                            </span>
+                            <span className="text-[10.5px] font-mono text-slate-400 break-all block mt-1">
+                              ID: {acc.profile.uid}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-[10.5px] font-bold px-2 py-0.5 rounded-lg shrink-0 ${
+                              selected
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {selected ? 'Primary' : 'Merge From'}
+                          </span>
+                        </div>
+                        <div className="mt-2 pt-2 border-t border-slate-200/70 flex items-center gap-3 text-[11px] text-slate-600 tabular-nums">
+                          <span>{formatMonthTitle(selectedMonth)}: {dayCount}d logged</span>
+                          <span>·</span>
+                          <span>Loans Due: ₹{acc.pendingLoanDue.toLocaleString()}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isMerging}
+                    onClick={() => setMergeGroup(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isMerging || !primaryMergeUid}
+                    onClick={handleConfirmMerge}
+                    className="px-4 py-2 rounded-xl sb-btn-primary font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    {isMerging && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{isMerging ? 'Merging...' : 'Merge Data Into Primary'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 };

@@ -52,7 +52,7 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'email']) &&
         data.keys().hasOnly([
           'uid', 'email', 'displayName', 'phone', 'department',
-          'designation', 'role', 'isActive', 'createdAt', 'updatedAt'
+          'designation', 'role', 'isActive', 'mergedIntoUid', 'createdAt', 'updatedAt'
         ]) &&
         data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
         data.email is string && data.email.size() <= 200 &&
@@ -60,6 +60,7 @@ service cloud.firestore {
         isOptString(data, 'phone', 40) &&
         isOptString(data, 'department', 80) &&
         isOptString(data, 'designation', 80) &&
+        isOptString(data, 'mergedIntoUid', 128) &&
         isOptString(data, 'createdAt', 64) &&
         isOptString(data, 'updatedAt', 64) &&
         (!('role' in data) || data.role in ['admin', 'staff']) &&

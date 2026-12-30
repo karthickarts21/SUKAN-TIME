@@ -6,6 +6,8 @@ import {
   signOut,
   onAuthStateChanged,
   sendEmailVerification,
+  sendPasswordResetEmail,
+  ActionCodeSettings,
   User,
 } from 'firebase/auth';
 import {
@@ -168,11 +170,76 @@ export async function checkAdminDocAccess(uid: string): Promise<boolean> {
   }
 }
 
-export async function sendVerificationToCurrentUser(): Promise<void> {
-  if (!auth.currentUser) {
+/**
+ * Canonical email key for detecting duplicate accounts (lowercases, trims,
+ * and normalizes Gmail dot/plus aliases like a.b+1@gmail.com -> ab@gmail.com).
+ */
+export function normalizeEmailForMatch(email: string): string {
+  const cleaned = (email || '').trim().toLowerCase();
+  const atIdx = cleaned.indexOf('@');
+  if (atIdx <= 0) return cleaned;
+  const local = cleaned.slice(0, atIdx);
+  const domain = cleaned.slice(atIdx + 1);
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    const withoutPlus = local.split('+')[0];
+    const withoutDots = withoutPlus.replace(/\./g, '');
+    return `${withoutDots}@gmail.com`;
+  }
+  return cleaned;
+}
+
+/**
+ * Returns ActionCodeSettings pointing verification and password reset links back to SalaryBro.
+ */
+export function getAppActionCodeSettings(): ActionCodeSettings | undefined {
+  if (typeof window === 'undefined' || !window.location?.origin) return undefined;
+  return {
+    url: window.location.origin,
+    handleCodeInApp: false,
+  };
+}
+
+function isContinueUriError(err: any): boolean {
+  const code = String(err?.code || '');
+  return (
+    code === 'auth/unauthorized-continue-uri' ||
+    code === 'auth/invalid-continue-uri' ||
+    code === 'auth/missing-continue-uri'
+  );
+}
+
+export async function sendVerificationToCurrentUser(user?: User | null): Promise<void> {
+  const target = user || auth.currentUser;
+  if (!target) {
     throw new Error('No signed-in user found.');
   }
-  await sendEmailVerification(auth.currentUser);
+  const settings = getAppActionCodeSettings();
+  if (settings) {
+    try {
+      await sendEmailVerification(target, settings);
+      return;
+    } catch (err) {
+      if (!isContinueUriError(err)) throw err;
+    }
+  }
+  await sendEmailVerification(target);
+}
+
+export async function sendPasswordResetToEmail(email: string): Promise<void> {
+  const cleaned = (email || '').trim().toLowerCase();
+  if (!cleaned) {
+    throw new Error('Please enter your email address.');
+  }
+  const settings = getAppActionCodeSettings();
+  if (settings) {
+    try {
+      await sendPasswordResetEmail(auth, cleaned, settings);
+      return;
+    } catch (err) {
+      if (!isContinueUriError(err)) throw err;
+    }
+  }
+  await sendPasswordResetEmail(auth, cleaned);
 }
 
 /**
@@ -828,6 +895,7 @@ export async function fetchAllStaffSummaries(
         designation: typeof data.designation === 'string' ? data.designation : undefined,
         role: data.role === 'admin' ? 'admin' : 'staff',
         isActive: data.isActive !== false,
+        mergedIntoUid: typeof data.mergedIntoUid === 'string' ? data.mergedIntoUid : undefined,
         createdAt: typeof data.createdAt === 'string' ? data.createdAt : undefined,
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
       };
@@ -942,4 +1010,182 @@ export async function updateStaffProfileByAdmin(
     updatedAt: new Date().toISOString(),
   });
   await updateDoc(userRef, payload);
+}
+
+export interface MergeDuplicateAccountsResult {
+  monthsMerged: number;
+  daysAdded: number;
+  loansAdded: number;
+  expensesAdded: number;
+}
+
+/**
+ * Safely merges all Firestore data from a duplicate secondary account into the primary account
+ * with ZERO data deletion:
+ * - Months: Primary keeps existing day records; all non-conflicting days from secondary are copied in.
+ *   Holiday/Leave/Half-day arrays are unioned. Notes and salary data are preserved.
+ * - Settings: Primary configured values win; zero/empty fields are filled from secondary.
+ * - Loans & Expenses: Unique records are unioned by id.
+ * - Secondary profile is marked isActive: false + mergedIntoUid (all historical docs remain intact).
+ */
+export async function mergeDuplicateStaffAccounts(
+  primaryUid: string,
+  secondaryUid: string
+): Promise<MergeDuplicateAccountsResult> {
+  if (!primaryUid || !secondaryUid || primaryUid === secondaryUid) {
+    throw new Error('Select two different accounts to merge.');
+  }
+
+  const [primaryDetail, secondaryDetail, primaryProfSnap, secondaryProfSnap] = await Promise.all([
+    fetchStaffFullDetail(primaryUid),
+    fetchStaffFullDetail(secondaryUid),
+    getDoc(doc(db, 'users', primaryUid)),
+    getDoc(doc(db, 'users', secondaryUid)),
+  ]);
+
+  let monthsMerged = 0;
+  let daysAdded = 0;
+
+  // 1. Merge all months non-destructively
+  const monthNames = new Set([
+    ...Object.keys(primaryDetail.months || {}),
+    ...Object.keys(secondaryDetail.months || {}),
+  ]);
+
+  for (const monthName of monthNames) {
+    const pMonth = primaryDetail.months[monthName];
+    const sMonth = secondaryDetail.months[monthName];
+    if (!sMonth) continue;
+
+    const pEntries = { ...(pMonth?.dailyEntries || {}) };
+    const sEntries = sMonth.dailyEntries || {};
+    let monthHadNewData = !pMonth;
+
+    for (const [dayKey, sRecord] of Object.entries(sEntries)) {
+      const pRecord = (pEntries as Record<string, any>)[dayKey];
+      const pHasTimes = Boolean(
+        pRecord?.sections?.some(
+          (sec: any) =>
+            (typeof sec?.startTime === 'string' && sec.startTime.trim() !== '') ||
+            (typeof sec?.endTime === 'string' && sec.endTime.trim() !== '')
+        )
+      );
+      if (!pRecord || !pHasTimes) {
+        (pEntries as Record<string, any>)[dayKey] = sRecord;
+        daysAdded += 1;
+        monthHadNewData = true;
+      }
+    }
+
+    const unionNumbers = (a?: number[], b?: number[]) =>
+      Array.from(new Set([...(a || []), ...(b || [])])).sort((x, y) => x - y);
+
+    const mergedNotes: Record<number, string> = { ...(sMonth.dailyNotes || {}), ...(pMonth?.dailyNotes || {}) };
+    const mergedHolidays = unionNumbers(pMonth?.manualHolidays, sMonth.manualHolidays);
+    const mergedLeaves = unionNumbers(pMonth?.manualLeaves, sMonth.manualLeaves);
+    const mergedHalfDays = unionNumbers(pMonth?.manualHalfDays, sMonth.manualHalfDays);
+    const mergedBillCount = Math.max(pMonth?.billCount || 0, sMonth.billCount || 0);
+    const mergedSalaryData = {
+      ...(sMonth.salaryData || {}),
+      ...(pMonth?.salaryData || {}),
+    };
+
+    const mergedMonth: MonthData = {
+      date: pMonth?.date || sMonth.date,
+      sections: pMonth?.sections || sMonth.sections,
+      dailyEntries: pEntries,
+      dailyNotes: mergedNotes,
+      manualHolidays: mergedHolidays,
+      manualLeaves: mergedLeaves,
+      manualHalfDays: mergedHalfDays,
+      billCount: mergedBillCount,
+      salaryData: mergedSalaryData,
+      lastSavedAt: pMonth?.lastSavedAt || sMonth.lastSavedAt || new Date().toISOString(),
+    };
+
+    if (monthHadNewData || mergedHolidays.length > 0 || mergedLeaves.length > 0 || mergedBillCount > 0) {
+      await saveUserMonthData(primaryUid, monthName, mergedMonth);
+      monthsMerged += 1;
+    }
+  }
+
+  // 2. Merge Salary Settings (keep primary configured values, fill missing/zero from secondary)
+  const pSet = primaryDetail.settings;
+  const sSet = secondaryDetail.settings;
+  const mergedSettings: SalarySettings = {
+    ...sSet,
+    ...pSet,
+    basicSalary: pSet.basicSalary > 0 ? pSet.basicSalary : sSet.basicSalary,
+    defaultPf: pSet.defaultPf > 0 ? pSet.defaultPf : sSet.defaultPf,
+    defaultEsi: pSet.defaultEsi > 0 ? pSet.defaultEsi : sSet.defaultEsi,
+    defaultAdvance: pSet.defaultAdvance > 0 ? pSet.defaultAdvance : sSet.defaultAdvance,
+    bankTransferAmount:
+      (pSet.bankTransferAmount || 0) > 0 ? pSet.bankTransferAmount : sSet.bankTransferAmount,
+  };
+  await saveUserSalarySettings(primaryUid, mergedSettings);
+
+  // 3. Union Advance & Loan items by id
+  const loanMap = new Map<string, AdvanceLoanItem>();
+  for (const item of primaryDetail.loans || []) {
+    if (item?.id) loanMap.set(item.id, item);
+  }
+  let loansAdded = 0;
+  for (const item of secondaryDetail.loans || []) {
+    if (item?.id && !loanMap.has(item.id)) {
+      loanMap.set(item.id, item);
+      loansAdded += 1;
+    }
+  }
+  if (loansAdded > 0) {
+    await saveUserAdvanceLoans(primaryUid, Array.from(loanMap.values()));
+  }
+
+  // 4. Union Expense Claim items by id
+  const expenseMap = new Map<string, ExpenseClaimItem>();
+  for (const item of primaryDetail.expenses || []) {
+    if (item?.id) expenseMap.set(item.id, item);
+  }
+  let expensesAdded = 0;
+  for (const item of secondaryDetail.expenses || []) {
+    if (item?.id && !expenseMap.has(item.id)) {
+      expenseMap.set(item.id, item);
+      expensesAdded += 1;
+    }
+  }
+  if (expensesAdded > 0) {
+    await saveUserExpenseClaims(primaryUid, Array.from(expenseMap.values()));
+  }
+
+  // 5. Fill missing metadata on primary profile & mark secondary as merged (never delete!)
+  const pData = primaryProfSnap.exists() ? primaryProfSnap.data() : {};
+  const sData = secondaryProfSnap.exists() ? secondaryProfSnap.data() : {};
+  const nowIso = new Date().toISOString();
+
+  await updateDoc(
+    doc(db, 'users', primaryUid),
+    cleanForFirestore({
+      displayName: pData.displayName || sData.displayName || '',
+      phone: pData.phone || sData.phone || '',
+      department: pData.department || sData.department || '',
+      designation: pData.designation || sData.designation || '',
+      isActive: true,
+      updatedAt: nowIso,
+    })
+  );
+
+  await updateDoc(
+    doc(db, 'users', secondaryUid),
+    cleanForFirestore({
+      isActive: false,
+      mergedIntoUid: primaryUid,
+      updatedAt: nowIso,
+    })
+  );
+
+  return {
+    monthsMerged,
+    daysAdded,
+    loansAdded,
+    expensesAdded,
+  };
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import { User as FirebaseUser } from 'firebase/auth';
 import {
   BarChart3,
+  CheckCircle2,
   ChevronRight,
   ExternalLink,
   FileSpreadsheet,
@@ -11,6 +12,7 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  MailCheck,
   Receipt,
   RotateCcw,
   Share2,
@@ -34,6 +36,7 @@ interface ProfileViewProps {
   advanceLoans: AdvanceLoanItem[];
   expenses: ExpenseClaimItem[];
   currentUser: FirebaseUser | null;
+  emailVerifiedOverride?: boolean;
   syncStatus: 'connected' | 'syncing' | 'offline' | 'error' | 'disconnected';
   isSyncing: boolean;
   onOpenAuth: () => void;
@@ -62,6 +65,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   advanceLoans,
   expenses,
   currentUser,
+  emailVerifiedOverride,
   onOpenAuth,
   onSignOut,
   onOpenSettings,
@@ -138,6 +142,32 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {displayName}
               </h2>
               <p className="text-xs text-slate-300/85 break-all mt-1">{displayEmail}</p>
+              {currentUser && (() => {
+                const isVerified = emailVerifiedOverride ?? Boolean(currentUser.emailVerified);
+                return (
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className={`mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer ${
+                      isVerified
+                        ? 'text-emerald-300 hover:text-emerald-200'
+                        : 'text-amber-300 hover:text-amber-200 underline underline-offset-2'
+                    }`}
+                  >
+                    {isVerified ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Email Verified</span>
+                      </>
+                    ) : (
+                      <>
+                        <MailCheck className="w-3.5 h-3.5" />
+                        <span>Verify Email</span>
+                      </>
+                    )}
+                  </button>
+                );
+              })()}
             </div>
           </div>
 

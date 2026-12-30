@@ -228,11 +228,31 @@ export default function App() {
 
   // Firebase Auth & Cloud Sync State
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isEmailVerified, setIsEmailVerified] = useState<boolean>(false);
   const [authInitialized, setAuthInitialized] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncedNotice, setLastSyncedNotice] = useState<string>('');
   const [syncStatus, setSyncStatus] = useState<'connected' | 'syncing' | 'offline' | 'error' | 'disconnected'>('disconnected');
+
+  useEffect(() => {
+    setIsEmailVerified(Boolean(currentUser?.emailVerified));
+    if (!currentUser || currentUser.emailVerified) return;
+
+    const checkVerified = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        await currentUser.reload();
+        if (auth.currentUser?.emailVerified) {
+          setIsEmailVerified(true);
+        }
+      } catch {
+        // ignore silent background refresh failures
+      }
+    };
+    document.addEventListener('visibilitychange', checkVerified);
+    return () => document.removeEventListener('visibilitychange', checkVerified);
+  }, [currentUser]);
 
   useEffect(() => {
     if (!authInitialized) return;
@@ -553,6 +573,7 @@ export default function App() {
       }
 
       setCurrentUser(user);
+      setIsEmailVerified(Boolean(user?.emailVerified));
       setAuthInitialized(true);
       if (user) {
         syncUserProfile(user).catch(() => {});
@@ -2547,6 +2568,7 @@ export default function App() {
             advanceLoans={advanceLoans}
             expenses={expenses}
             currentUser={currentUser}
+            emailVerifiedOverride={isEmailVerified}
             syncStatus={syncStatus}
             isSyncing={isSyncing}
             onOpenAuth={() => setIsAuthModalOpen(true)}
@@ -2668,6 +2690,7 @@ export default function App() {
         isSyncing={isSyncing}
         lastSyncedNotice={lastSyncedNotice}
         syncStatus={syncStatus}
+        onEmailVerifiedChange={setIsEmailVerified}
       />
 
       {/* RIGHT-SIDE MENU DRAWER & 7:30 PM REMINDER SETTINGS */}
