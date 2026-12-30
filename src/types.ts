@@ -139,6 +139,7 @@ export interface MonthSalaryCalculation {
   defaultOtherDeduction: number;
   totalDeductions: number;
   hasLastDayEndTime?: boolean;
+  isMonthCompleted?: boolean;
   appliedDeductions?: number;
 
   // Final Net & Split

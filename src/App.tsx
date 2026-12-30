@@ -137,6 +137,60 @@ function getInitialSubViewOrigin(): 'home' | 'profile' {
 export default function App() {
   const [appState, setAppState] = useState(() => loadStorage());
   const [lastSavedNotice, setLastSavedNotice] = useState<string>('');
+  const [, setMidnightClockTick] = useState<number>(0);
+
+  // Live 12:00 AM midnight trigger: automatically recalculates full salary at month-end 12:00 AM without refreshing
+  useEffect(() => {
+    let timerId: number | undefined;
+    let lastDateKey = getLocalTodayDateString();
+
+    const triggerIfDateChanged = () => {
+      const currentDateKey = getLocalTodayDateString();
+      if (currentDateKey !== lastDateKey) {
+        const prevMonthPart = lastDateKey.slice(0, 7);
+        const currMonthPart = currentDateKey.slice(0, 7);
+        lastDateKey = currentDateKey;
+        setMidnightClockTick((t) => t + 1);
+        const now = new Date();
+        const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        if (now.getDate() === lastDayOfMonth || prevMonthPart !== currMonthPart) {
+          setLastSavedNotice('Last day started (12:00 AM)! Full salary calculation is now active.');
+          setTimeout(() => setLastSavedNotice(''), 5000);
+        }
+      }
+    };
+
+    const scheduleNextMidnight = () => {
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1,
+        0
+      );
+      const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      timerId = window.setTimeout(() => {
+        triggerIfDateChanged();
+        scheduleNextMidnight();
+      }, delayMs);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        triggerIfDateChanged();
+      }
+    };
+
+    scheduleNextMidnight();
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
   const [mobileTab, setMobileTab] = useState<MobileTab>(() => getInitialActiveTab());
   const [subViewOrigin, setSubViewOrigin] = useState<'home' | 'profile'>(() =>
     getInitialSubViewOrigin()

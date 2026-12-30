@@ -78,9 +78,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
 
     const now = new Date();
     const isCurrentRealMonth = year === now.getFullYear() && mIdx === now.getMonth();
-    const isPastMonth =
-      year < now.getFullYear() || (year === now.getFullYear() && mIdx < now.getMonth());
-    if (isPastMonth || salaryCalc.hasLastDayEndTime) return 0;
+    if (salaryCalc.isMonthCompleted) return 0;
 
     const startDay = isCurrentRealMonth ? now.getDate() + 1 : 1;
     let count = 0;
@@ -91,11 +89,11 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
       }
     }
     return count;
-  }, [monthData.date, monthData.manualHolidays, selectedMonth, settings.weeklyOff, salaryCalc.hasLastDayEndTime]);
+  }, [monthData.date, monthData.manualHolidays, selectedMonth, settings.weeklyOff, salaryCalc.isMonthCompleted]);
 
   // Projected end-of-month baseline if user completes remaining regular working days
   const remainingBasicPotential = useMemo(() => {
-    if (!includeRemainingBasic || salaryCalc.hasLastDayEndTime) return 0;
+    if (!includeRemainingBasic || salaryCalc.isMonthCompleted) return 0;
     const basicTarget = settings.basicSalary || 0;
     if (basicTarget <= 0) return 0;
     const projectedAdditional = remainingWorkingDays * salaryCalc.perDaySalary;
@@ -104,7 +102,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
     );
   }, [
     includeRemainingBasic,
-    salaryCalc.hasLastDayEndTime,
+    salaryCalc.isMonthCompleted,
     salaryCalc.earnedBasicSalary,
     salaryCalc.perDaySalary,
     settings.basicSalary,
@@ -116,7 +114,7 @@ export const SalaryTargetPlanner: React.FC<SalaryTargetPlannerProps> = ({
       0,
       salaryCalc.netSalary +
         remainingBasicPotential -
-        (includeRemainingBasic && !salaryCalc.hasLastDayEndTime
+        (includeRemainingBasic && !salaryCalc.isMonthCompleted
           ? salaryCalc.totalDeductions - (salaryCalc.appliedDeductions || 0)
           : 0)
     ).toFixed(2)

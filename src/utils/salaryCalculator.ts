@@ -5,6 +5,21 @@ import { loadAdvanceLoans, getAdvanceLoanPaid, getAdvanceLoanRemaining, MONTHS }
 
 export const SALARY_SETTINGS_KEY = 'BROTIME_SALARY_SETTINGS';
 
+/**
+ * Returns true once the local clock reaches 12:00 AM at the START of the month's last date
+ * (e.g., Dec 31 00:00:00.000, Nov 30 00:00:00.000, Feb 28/29 00:00:00.000).
+ * Ensures full salary calculates even if the user is on leave on the last day.
+ */
+export function isMonthEndMidnightPassed(
+  year: number,
+  monthIndex: number,
+  now: Date = new Date()
+): boolean {
+  const lastDayOfMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const lastDayStartMidnight = new Date(year, monthIndex, lastDayOfMonth, 0, 0, 0, 0);
+  return now.getTime() >= lastDayStartMidnight.getTime();
+}
+
 export const DEFAULT_SALARY_SETTINGS: SalarySettings = {
   basicSalary: 0,
   dailyDutyHours: '08:30',
@@ -422,6 +437,7 @@ export function calculateMonthlySalary(
       defaultOtherDeduction: 0,
       totalDeductions: 0,
       hasLastDayEndTime: false,
+      isMonthCompleted: false,
       appliedDeductions: 0,
 
       // Final Net & Split
@@ -447,8 +463,9 @@ export function calculateMonthlySalary(
   const currentRealMonthIdx = now.getMonth();
   const currentRealDay = now.getDate();
 
-  const isPastMonth = year < currentRealYear || (year === currentRealYear && mIdx < currentRealMonthIdx);
+  const isPastMonth = isMonthEndMidnightPassed(year, mIdx, now);
   const isCurrentMonth = year === currentRealYear && mIdx === currentRealMonthIdx;
+  // Full salary completes automatically at 12:00 AM after the month's last day (or earlier if last day end time is logged)
   const isMonthCompleted = isPastMonth || hasLastDayEndTime;
 
   // Maximum day number among all logged days in this month
@@ -458,12 +475,11 @@ export function calculateMonthlySalary(
   const maxLoggedDayNumber = loggedDayNumbers.length > 0 ? Math.max(...loggedDayNumbers) : 0;
 
   // Evaluation upper bound for counting unentered working days:
-  // - If it's a past month (e.g. September): all days 1..totalDays are evaluated!
-  // - If month completed (last day has end time): all days 1..totalDays are evaluated!
-  // - If current month (e.g. October): evaluate up to today or highest logged day
+  // - If month completed (12:00 AM after last day OR last day has end time): all days 1..totalDays are evaluated!
+  // - If current month: evaluate up to today
   let evalUpperDay = 0;
   if (loggedDaysCount > 0 || manualLeavesList.length > 0) {
-    if (isPastMonth || hasLastDayEndTime) {
+    if (isMonthCompleted) {
       evalUpperDay = totalDays;
     } else if (isCurrentMonth) {
       evalUpperDay = Math.min(totalDays, currentRealDay);
@@ -732,6 +748,7 @@ export function calculateMonthlySalary(
     defaultOtherDeduction,
     totalDeductions,
     hasLastDayEndTime,
+    isMonthCompleted,
     appliedDeductions,
 
     // Final Net & Split

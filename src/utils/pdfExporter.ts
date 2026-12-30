@@ -369,9 +369,9 @@ export function generateSalarySlipDoc(
   doc.setFontSize(9);
   doc.setTextColor(203, 213, 225);
   doc.text(
-    salaryCalc.hasLastDayEndTime
+    salaryCalc.isMonthCompleted
       ? '(Total Earnings - Total Deductions)'
-      : `(Total Earnings - Deductions apply on Day ${salaryCalc.totalDays} End Time)`,
+      : `(Total Earnings - Deductions apply at 12:00 AM on Day ${salaryCalc.totalDays})`,
     55,
     finalY + 38
   );
@@ -392,23 +392,23 @@ export function generateSalarySlipDoc(
   doc.setTextColor(3, 105, 161); // Sky
   doc.text('BANK TRANSFER PAYOUT:', 55, payoutY + 24);
   doc.setFontSize(11);
-  if (salaryCalc.hasLastDayEndTime) {
+  if (salaryCalc.isMonthCompleted) {
     doc.text(`Rs. ${salaryCalc.bankTransferAmount.toLocaleString()}`, 215, payoutY + 24);
   } else {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(148, 163, 184);
-    doc.text(`Pending Day ${salaryCalc.totalDays} End Time`, 215, payoutY + 24);
+    doc.text(`12:00 AM on Day ${salaryCalc.totalDays}`, 215, payoutY + 24);
   }
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
-  if (!salaryCalc.hasLastDayEndTime) {
+  if (!salaryCalc.isMonthCompleted) {
     doc.setTextColor(148, 163, 184);
     doc.text('CASH IN HAND BALANCE:', 340, payoutY + 24);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    doc.text(`Pending Day ${salaryCalc.totalDays} End Time`, 480, payoutY + 24);
+    doc.text(`12:00 AM on Day ${salaryCalc.totalDays}`, 480, payoutY + 24);
   } else if (salaryCalc.cashInHandAmount < 0) {
     doc.setTextColor(190, 18, 60); // Red / Rose for negative
     doc.text('CASH IN HAND BALANCE (-):', 330, payoutY + 24);
@@ -534,7 +534,7 @@ export function buildMonthlyReportShareText(
     `*Net Salary: Rs. ${calc.netSalary.toLocaleString('en-IN')}*`,
   ];
 
-  if (calc.hasLastDayEndTime) {
+  if (calc.isMonthCompleted) {
     lines.push(
       `Bank Transfer: Rs. ${calc.bankTransferAmount.toLocaleString('en-IN')}`,
       `Cash in Hand: Rs. ${calc.cashInHandAmount.toLocaleString('en-IN')}`
@@ -562,12 +562,7 @@ export async function shareMonthlyReport(
   settings: SalarySettings
 ): Promise<ShareMonthlyReportResult> {
   const calc = calculateMonthlySalary(monthName, monthObj, settings);
-  const now = new Date();
-  const monthIdx = getMonthIndex(monthName);
-  const isPastMonth =
-    calc.year < now.getFullYear() ||
-    (calc.year === now.getFullYear() && monthIdx < now.getMonth());
-  const isSlipReady = (Boolean(calc.hasLastDayEndTime) || isPastMonth) && calc.loggedDaysCount > 0;
+  const isSlipReady = Boolean(calc.isMonthCompleted) && calc.loggedDaysCount > 0;
 
   const { doc, fileName } = isSlipReady
     ? generateSalarySlipDoc(monthName, monthObj, settings)
@@ -648,7 +643,7 @@ export function buildSalarySlipShareText(
     `*NET PAYABLE SALARY: Rs. ${calc.netSalary.toLocaleString('en-IN')}*`,
   ];
 
-  if (calc.hasLastDayEndTime) {
+  if (calc.isMonthCompleted) {
     lines.push(
       `Bank Transfer: Rs. ${calc.bankTransferAmount.toLocaleString('en-IN')}`,
       `Cash in Hand: ${

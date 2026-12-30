@@ -330,7 +330,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <span>{formattedMonthTitle} Net Salary</span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
                 <span className="text-emerald-400 font-semibold">
-                  {salaryCalc.hasLastDayEndTime ? 'Final' : 'Estimated'}
+                  {salaryCalc.isMonthCompleted ? 'Final' : 'Estimated'}
                 </span>
               </div>
 

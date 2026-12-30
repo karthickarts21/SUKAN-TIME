@@ -40,12 +40,7 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
   const salaryCalc = calculateMonthlySalary(selectedMonth, monthData, settings);
   const billRate = getBillRate(settings);
   const salaryData = monthData.salaryData || {};
-  const now = new Date();
-  const monthIdx = getMonthIndex(selectedMonth);
-  const isPastMonth =
-    salaryCalc.year < now.getFullYear() ||
-    (salaryCalc.year === now.getFullYear() && monthIdx < now.getMonth());
-  const isMonthCompleted = Boolean(salaryCalc.hasLastDayEndTime) || isPastMonth;
+  const isMonthCompleted = Boolean(salaryCalc.isMonthCompleted);
 
   const [isEditingEarlyInc, setIsEditingEarlyInc] = React.useState<boolean>(
     salaryData.earlyIncentiveManual !== undefined
@@ -323,7 +318,7 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
                 <div>
                   <span className="font-semibold text-slate-800 block">Basic Salary</span>
                   <span className="text-[10px] text-slate-400">
-                    {salaryCalc.hasLastDayEndTime
+                    {isMonthCompleted
                       ? `Full Month (Settings: ₹${salaryCalc.basicSalary.toLocaleString()})`
                       : `${salaryCalc.presentDays} of ${salaryCalc.workingDays} days worked`}
                   </span>
@@ -473,7 +468,7 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
                   <span className="text-[10px] text-slate-400 block break-words leading-snug">
                     {isMonthCompleted
                       ? `${salaryCalc.leaveBonusDays || 0}d Bonus (${salaryCalc.leaveDays} leave${salaryCalc.leaveDays === 1 ? '' : 's'})`
-                      : `Calculates at month end (Day ${salaryCalc.totalDays})`}
+                      : `Starts at 12:00 AM on Day ${salaryCalc.totalDays}`}
                   </span>
                 </div>
                 <span
@@ -899,7 +894,7 @@ export const MonthlySalarySection: React.FC<MonthlySalarySectionProps> = ({
                 >
                   {isMonthCompleted
                     ? `${salaryCalc.leaveBonusDays || 0}d × ₹${salaryCalc.perDaySalary} = ₹${salaryCalc.leaveIncentive.toLocaleString()}`
-                    : `Month end (Day ${salaryCalc.totalDays})`}
+                    : `12:00 AM · Day ${salaryCalc.totalDays}`}
                 </span>
               </div>
 

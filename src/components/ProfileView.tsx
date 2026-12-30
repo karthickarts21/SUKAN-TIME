@@ -115,12 +115,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     .reduce((sum, e) => sum + e.amount, 0);
   const targetSalaryGoal = monthData.salaryData?.targetSalary || 0;
 
-  const now = new Date();
-  const monthIdx = getMonthIndex(selectedMonth);
-  const isPastMonth =
-    salaryCalc.year < now.getFullYear() ||
-    (salaryCalc.year === now.getFullYear() && monthIdx < now.getMonth());
-  const isSlipReady = (Boolean(salaryCalc.hasLastDayEndTime) || isPastMonth) && salaryCalc.loggedDaysCount > 0;
+  const isSlipReady = Boolean(salaryCalc.isMonthCompleted) && salaryCalc.loggedDaysCount > 0;
 
   const displayName =
     currentUser?.displayName ||

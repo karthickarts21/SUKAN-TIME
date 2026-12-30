@@ -53,13 +53,8 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
 
   const salaryCalc = calculateMonthlySalary(selectedMonth, monthData, settings);
 
-  // Check if the month's last date is completed (past month OR last day's end time logged)
-  const now = new Date();
-  const monthIdx = getMonthIndex(selectedMonth);
-  const isPastMonth =
-    salaryCalc.year < now.getFullYear() ||
-    (salaryCalc.year === now.getFullYear() && monthIdx < now.getMonth());
-  const isLastDayCompleted = Boolean(salaryCalc.hasLastDayEndTime) || isPastMonth;
+  // Check if the month is completed (12:00 AM after month's last date OR last day's end time logged)
+  const isLastDayCompleted = Boolean(salaryCalc.isMonthCompleted);
   const canGenerateSlip = isLastDayCompleted && salaryCalc.loggedDaysCount > 0;
 
   if (!canGenerateSlip) {
@@ -109,11 +104,11 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
                   <strong className="font-bold text-slate-900">
                     {selectedMonth} {salaryCalc.year}
                   </strong>{' '}
-                  will be generated only after the month&apos;s last date (
+                  will be generated automatically starting at 12:00 AM on{' '}
                   <strong className="font-mono text-slate-900">
                     {salaryCalc.totalDays} {selectedMonth} {salaryCalc.year}
                   </strong>
-                  ) is completed.
+                  .
                 </>
               ) : (
                 <>
@@ -140,7 +135,7 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500 font-medium">Current Status</span>
                   <span className="font-bold text-amber-700 tabular-nums">
-                    Pending Day {salaryCalc.totalDays} End Time
+                    Auto-ready at 12:00 AM on Day {salaryCalc.totalDays}
                   </span>
                 </div>
               </div>
@@ -415,13 +410,13 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
                   NET PAYABLE SALARY
                 </span>
                 <span className="block text-[10px] text-slate-400 font-mono print:text-slate-600 mt-0.5">
-                  {salaryCalc.hasLastDayEndTime ? (
+                  {isLastDayCompleted ? (
                     <>
                       <span>Total Earnings</span>
                       <span className="block sm:inline"> – Total Deductions</span>
                     </>
                   ) : (
-                    <span>Total Earnings — Deductions apply on Day {salaryCalc.totalDays} End Time</span>
+                    <span>Total Earnings — Deductions apply at 12:00 AM on Day {salaryCalc.totalDays}</span>
                   )}
                 </span>
               </div>
@@ -490,7 +485,7 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
                   <span>Bank Transfer</span>
                 </span>
                 <span className="text-[10px] text-sky-700 block mt-0.5">
-                  {salaryCalc.hasLastDayEndTime ? 'Direct Account Payout' : `Pending Day ${salaryCalc.totalDays} End Time`}
+                  {isLastDayCompleted ? 'Direct Account Payout' : `Starts 12:00 AM on Day ${salaryCalc.totalDays}`}
                 </span>
               </div>
               <span className="font-bold text-sm sm:text-base text-sky-950 tabular-nums">
@@ -513,9 +508,9 @@ export const SalarySlipModal: React.FC<SalarySlipModalProps> = ({
                 }`}>
                   {salaryCalc.cashInHandAmount < 0
                     ? 'Excess Bank Transfer (-)'
-                    : salaryCalc.hasLastDayEndTime
+                    : isLastDayCompleted
                     ? 'Balance Cash Payout'
-                    : `Pending Day ${salaryCalc.totalDays} End Time`}
+                    : `Starts 12:00 AM on Day ${salaryCalc.totalDays}`}
                 </span>
               </div>
               <span className={`font-mono font-bold text-sm sm:text-base tabular-nums ${
