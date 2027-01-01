@@ -23,10 +23,10 @@ interface DayRecordsTableProps {
   currentSections: [TimeEntry, TimeEntry, TimeEntry, TimeEntry];
   currentDate: string;
   manualHolidays?: number[];
+  holidayNames?: Record<number, string>;
   manualLeaves?: number[];
   manualHalfDays?: number[];
   dailyDutyHours?: string;
-  onToggleHoliday?: (dayNumber: number) => void;
   onToggleLeave?: (dayNumber: number) => void;
   onSaveDayRecord?: (dayNumber: number, record: DayRecord) => void;
   onDeleteDayRecord: (dayNumber: number) => void;
@@ -40,6 +40,7 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
   dailyEntries,
   currentDate,
   manualHolidays = [],
+  holidayNames = {},
   manualLeaves = [],
   manualHalfDays = [],
   dailyDutyHours = '08:30',
@@ -499,9 +500,9 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                 (isManualHalf || (isSaved && totalMins > 0 && totalMins <= halfDutyMinsThreshold));
               const isLate =
                 isSaved && !isSun && !isManualHol && !isManualLev && isLateArrivalAfter940(entry.sections);
-              const shortMonth =
-                selectedMonth.charAt(0).toUpperCase() + selectedMonth.slice(1, 3).toLowerCase();
-              const dateDisplay = `${shortMonth} ${entry.dayNumber}`;
+              const fullMonth =
+                selectedMonth.charAt(0).toUpperCase() + selectedMonth.slice(1).toLowerCase();
+              const dateDisplay = `${fullMonth} ${entry.dayNumber}`;
               const dayOfWeek = new Date(currentYear, mIdx >= 0 ? mIdx : 0, entry.dayNumber).toLocaleDateString(
                 'en-US',
                 { weekday: 'short' }
@@ -524,7 +525,9 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                   ? 'Sunday · Worked'
                   : 'Sunday'
                 : isManualHol
-                ? 'Holiday'
+                ? holidayNames[entry.dayNumber]
+                  ? `Holiday · ${holidayNames[entry.dayNumber]}`
+                  : 'Holiday'
                 : isManualLev
                 ? 'Leave'
                 : isHalfDay
@@ -801,8 +804,13 @@ export const DayRecordsTable: React.FC<DayRecordsTableProps> = ({
                                 </span>
                               )}
                               {isManualHol && (
-                                <span className="px-1 py-0.2 rounded text-[7px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase">
-                                  Holiday
+                                <span
+                                  className="px-1 py-0.2 rounded text-[7px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase"
+                                  title={holidayNames[entry.dayNumber] || 'Holiday'}
+                                >
+                                  {holidayNames[entry.dayNumber]
+                                    ? holidayNames[entry.dayNumber].slice(0, 14)
+                                    : 'Holiday'}
                                 </span>
                               )}
                               {isHalfDay && (

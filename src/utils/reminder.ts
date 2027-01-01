@@ -1,9 +1,12 @@
 import { getLocalTodayDateString } from './storage';
 
+export type ReminderSoundMode = 'device' | 'chime' | 'both';
+
 export interface DailyReminderConfig {
   enabled: boolean;
   hour: number; // 0-23, default 19 (7 PM)
   minute: number; // 0-59, default 30 -> 7:30 PM
+  soundMode?: ReminderSoundMode; // 'device' uses the phone's system notification sound
   lastNotifiedDate?: string; // YYYY-MM-DD
 }
 
@@ -13,6 +16,7 @@ export const DEFAULT_REMINDER_CONFIG: DailyReminderConfig = {
   enabled: true,
   hour: 19,
   minute: 30,
+  soundMode: 'device',
 };
 
 export function loadReminderConfig(): DailyReminderConfig {
@@ -28,10 +32,15 @@ export function loadReminderConfig(): DailyReminderConfig {
       typeof parsed?.minute === 'number' && parsed.minute >= 0 && parsed.minute <= 59
         ? parsed.minute
         : DEFAULT_REMINDER_CONFIG.minute;
+    const soundMode: ReminderSoundMode =
+      parsed?.soundMode === 'chime' || parsed?.soundMode === 'both' || parsed?.soundMode === 'device'
+        ? parsed.soundMode
+        : 'device';
     return {
       enabled: typeof parsed?.enabled === 'boolean' ? parsed.enabled : true,
       hour,
       minute,
+      soundMode,
       lastNotifiedDate:
         typeof parsed?.lastNotifiedDate === 'string' ? parsed.lastNotifiedDate : undefined,
     };
@@ -178,6 +187,7 @@ export async function triggerBrowserTimeNotification(options: {
   title: string;
   body: string;
   tag?: string;
+  targetUrl?: string;
 }): Promise<boolean> {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return false;
@@ -186,20 +196,46 @@ export async function triggerBrowserTimeNotification(options: {
     return false;
   }
 
-  const notifOptions: NotificationOptions = {
+  const tag = options.tag || `salarybro-daily-reminder-${getLocalTodayDateString()}`;
+  const targetUrl = options.targetUrl || '/#attendance';
+
+  // Explicitly set silent: false, renotify: true, and vibrate so mobile OS plays
+  // the device's configured default notification sound setting every time it fires.
+  const fullOptions: NotificationOptions & {
+    renotify?: boolean;
+    vibrate?: number[];
+  } = {
     body: options.body,
     icon: '/pwa-192x192.png',
     badge: '/pwa-192x192.png',
-    tag: options.tag || `salarybro-daily-reminder-${getLocalTodayDateString()}`,
-    requireInteraction: true,
+    tag,
+    silent: false,
+    renotify: true,
+    vibrate: [200, 100, 200, 100, 250],
+    requireInteraction: false,
+    data: { url: targetUrl },
+  };
+
+  const minimalOptions: NotificationOptions = {
+    body: options.body,
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-192x192.png',
+    tag,
+    silent: false,
+    data: { url: targetUrl },
   };
 
   try {
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.ready;
       if (reg && typeof reg.showNotification === 'function') {
-        await reg.showNotification(options.title, notifOptions);
-        return true;
+        try {
+          await reg.showNotification(options.title, fullOptions);
+          return true;
+        } catch {
+          await reg.showNotification(options.title, minimalOptions);
+          return true;
+        }
       }
     }
   } catch {
@@ -207,9 +243,17 @@ export async function triggerBrowserTimeNotification(options: {
   }
 
   try {
-    const n = new Notification(options.title, notifOptions);
+    let n: Notification;
+    try {
+      n = new Notification(options.title, fullOptions);
+    } catch {
+      n = new Notification(options.title, minimalOptions);
+    }
     n.onclick = () => {
       window.focus();
+      if (targetUrl.includes('#')) {
+        window.location.hash = targetUrl.slice(targetUrl.indexOf('#'));
+      }
       n.close();
     };
     return true;

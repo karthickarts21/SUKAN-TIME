@@ -16,7 +16,6 @@ import {
   Receipt,
   RotateCcw,
   Share2,
-  ShieldCheck,
   Sliders,
   Smartphone,
   Target,
@@ -54,8 +53,6 @@ interface ProfileViewProps {
   onExportBackup?: () => void;
   onImportBackup?: (file: File) => void;
   onClearCurrentMonth: () => void;
-  isAdmin?: boolean;
-  onGoToAdmin?: () => void;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -78,8 +75,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onExportPdf,
   onExportExcel,
   onClearCurrentMonth,
-  isAdmin = false,
-  onGoToAdmin,
 }) => {
   const { isInstallable, isInstalled, promptInstall } = usePWAInstall();
   const [isSharingReport, setIsSharingReport] = React.useState(false);
@@ -280,30 +275,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </div>
 
       <div className="lg:col-span-7 flex flex-col gap-4 min-w-0">
-      {/* ADMIN DASHBOARD (Visible only to Admin) */}
-      {isAdmin && onGoToAdmin && (
-        <button
-          type="button"
-          onClick={onGoToAdmin}
-          className="w-full sb-hero-obsidian rounded-2xl p-4 text-white flex items-center justify-between gap-3 text-left cursor-pointer group transition-transform active:scale-[0.99]"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <span className="block text-[13.5px] font-extrabold text-white leading-snug">
-                Admin Dashboard
-              </span>
-              <span className="block text-[11px] text-slate-300/85 leading-snug mt-0.5 break-words">
-                View all staff attendance, OT, salaries &amp; payroll exports
-              </span>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-emerald-300 group-hover:translate-x-0.5 transition-transform shrink-0" />
-        </button>
-      )}
-
       {/* 3. PAYROLL & TOOLS */}
       <section className="sb-card rounded-2xl p-2 divide-y divide-slate-100">
         {/* Monthly Salary Breakdown */}

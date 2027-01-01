@@ -102,6 +102,17 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["selectedMonth"]
+    },
+    "CompanyHoliday": {
+      "title": "CompanyHoliday",
+      "description": "Global official company holiday declared strictly by admin for all users",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["date", "name"]
     }
   },
   "firestore": {
@@ -128,6 +139,10 @@
     "/app_data/{docId}": {
       "schema": "OverallAppDataDoc",
       "description": "Legacy overall application state document"
+    },
+    "/holidays/{dateKey}": {
+      "schema": "CompanyHoliday",
+      "description": "Admin-managed global company holidays (date YYYY-MM-DD and name)"
     }
   }
 }

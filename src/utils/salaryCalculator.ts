@@ -221,9 +221,13 @@ export function countWeeklyOffDaysInMonth(
 export function calculateMonthlySalary(
   monthName: string,
   monthObj: MonthData,
-  settings: SalarySettings
+  settings: SalarySettings,
+  explicitYear?: number
 ): MonthSalaryCalculation {
-  const year = getYearFromDate(monthObj.date);
+  const year =
+    typeof explicitYear === 'number' && !isNaN(explicitYear)
+      ? explicitYear
+      : getYearFromDate(monthObj.date);
   const totalDays = getDaysInMonth(monthName, year);
   const weeklyOffDay = settings.weeklyOff || 'Sunday';
   const weeklyOffCount = countWeeklyOffDaysInMonth(monthName, year, weeklyOffDay);

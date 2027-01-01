@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { DayRecord, TimeEntry } from '../types';
 import { getDayOfWeekName, getDaysInMonth, getMonthIndex, getYearFromDate, isPastOrToday, isSunday } from '../utils/dateUtils';
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight, ClockAlert, Palmtree, UserX } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Palmtree, UserX } from 'lucide-react';
 import { calculateTotalDuration, isLateArrivalAfter940 } from '../utils/timeCalculator';
 import { parseDutyHoursToMinutes } from '../utils/salaryCalculator';
 import { getCurrentMonthName, MONTHS } from '../utils/storage';
@@ -28,6 +28,7 @@ interface DateSelectorProps {
   selectedMonth: string;
   dailyEntries: Record<number, DayRecord>;
   manualHolidays?: number[];
+  holidayNames?: Record<number, string>;
   manualLeaves?: number[];
   manualHalfDays?: number[];
   dailyDutyHours?: string;
@@ -35,7 +36,6 @@ interface DateSelectorProps {
   hasSavedData?: boolean;
   onSelectDayNumber: (dayNumber: number) => void;
   onSelectMonth?: (month: string, year?: number) => void;
-  onToggleHoliday?: (dayNumber: number) => void;
   onToggleLeave?: (dayNumber: number) => void;
   onToggleHalfDay?: (dayNumber: number) => void;
 }
@@ -45,6 +45,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
   selectedMonth,
   dailyEntries,
   manualHolidays = [],
+  holidayNames = {},
   manualLeaves = [],
   manualHalfDays = [],
   dailyDutyHours = '08:30',
@@ -52,7 +53,6 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
   hasSavedData = false,
   onSelectDayNumber,
   onSelectMonth,
-  onToggleHoliday,
   onToggleLeave,
   onToggleHalfDay,
 }) => {
@@ -140,31 +140,6 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
     return 1;
   })();
 
-  const isCurrentSunday = isSunday(currentDayNum, selectedMonth, currentYear);
-  const isCurrentManualHoliday = manualHolidays.includes(currentDayNum);
-  const isCurrentManualLeave = manualLeaves.includes(currentDayNum);
-  const isCurrentManualHalf = manualHalfDays.includes(currentDayNum);
-
-  const currentDayRecord = dailyEntries[currentDayNum];
-  const currentSectionsToUse = currentDayRecord?.sections || activeSections;
-
-  const isCurrentHalfDay = !isCurrentSunday && !isCurrentManualHoliday && !isCurrentManualLeave && (
-    isCurrentManualHalf || (!!currentSectionsToUse && (() => {
-      const totals = calculateTotalDuration(currentSectionsToUse);
-      return totals.totalMinutes > 0 && totals.totalMinutes <= halfDutyMinsThreshold;
-    })())
-  );
-
-  const isCurrentLate = !isCurrentSunday && !isCurrentManualHoliday && !isCurrentManualLeave && (
-    !!currentSectionsToUse && isLateArrivalAfter940(currentSectionsToUse)
-  );
-
-  const isCurrentSundayWorked = isCurrentSunday && (
-    !!currentDayRecord || (!!currentSectionsToUse && currentSectionsToUse.some(
-      (s) => (typeof s.startTime === 'string' && s.startTime.trim() !== '') || (typeof s.endTime === 'string' && s.endTime.trim() !== '')
-    ))
-  );
-
   const savedCount = Object.keys(dailyEntries).length;
 
   const todayNow = new Date();
@@ -174,88 +149,24 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
 
   return (
     <div className="w-full p-3.5 sm:p-4 sb-card rounded-2xl sb-fade-up">
-      <div className="flex items-center justify-between mb-3 px-0.5 flex-wrap gap-2">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-          <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between gap-2 mb-3 px-0.5 flex-nowrap">
+          <div className="flex items-center gap-1.5 min-w-0">
             <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span className="text-[13px] font-bold tracking-[-0.01em] text-[#090D16]">
+            <span className="text-[13px] font-bold tracking-[-0.01em] text-[#090D16] whitespace-nowrap">
               Calendar
             </span>
+            {hasSavedData && (
+              <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 whitespace-nowrap ml-0.5">
+                <span className="text-slate-300">·</span>
+                <span>Saved</span>
+              </span>
+            )}
           </div>
-          {hasSavedData && (
-            <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-              <span className="text-slate-300">·</span>
-              <span>Saved</span>
-            </span>
-          )}
-          {isCurrentSunday && (
-            <span
-              className={`text-xs font-semibold ${
-                isCurrentSundayWorked ? 'text-emerald-700' : 'text-sky-700'
-              }`}
-            >
-              Sunday (Holiday){isCurrentSundayWorked ? ' · Worked' : ''}
-            </span>
-          )}
-          {isCurrentManualHoliday && !isCurrentSunday && (
-            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
-              <Palmtree className="w-3 h-3 text-amber-600" />
-              <span>Manual Holiday</span>
-            </span>
-          )}
-          {isCurrentManualLeave && !isCurrentSunday && !isCurrentManualHoliday && (
-            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200 flex items-center gap-1">
-              <UserX className="w-3 h-3 text-rose-600" />
-              <span>Unpaid Leave</span>
-            </span>
-          )}
-          {isCurrentHalfDay && (
-            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-orange-50 text-orange-900 border border-orange-200 flex items-center gap-1">
-              <span>½ Half Day</span>
-            </span>
-          )}
-          {isCurrentLate && (
-            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-violet-50 text-violet-800 border border-violet-200 flex items-center gap-1">
-              <ClockAlert className="w-3 h-3 text-violet-600" />
-              <span>Late (&gt;9:40 AM)</span>
-            </span>
-          )}
-        </div>
 
-        {/* RIGHT SIDE: Holiday Icon + < Dec 26 > Month/Year Switcher */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {/* Mark Holiday (Keep Holiday icon; Manual Leave add icon removed) */}
-          {!isCurrentSunday && onToggleHoliday && (
-            <button
-              type="button"
-              onClick={() => onToggleHoliday(currentDayNum)}
-              className={`w-8 h-8 rounded-xl transition-all flex items-center justify-center cursor-pointer shrink-0 ${
-                isCurrentManualHoliday
-                  ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300'
-                  : 'bg-slate-50 hover:bg-amber-50 text-slate-600 hover:text-amber-800 border border-slate-200 hover:border-amber-200'
-              }`}
-              title={
-                isCurrentManualHoliday
-                  ? `Day ${currentDayNum}: Holiday Marked (Click to Remove)`
-                  : `Day ${currentDayNum}: Mark as Holiday`
-              }
-              aria-label={
-                isCurrentManualHoliday
-                  ? `Remove Day ${currentDayNum} from holidays`
-                  : `Mark Day ${currentDayNum} as a Holiday`
-              }
-            >
-              <Palmtree
-                className={`w-4 h-4 ${
-                  isCurrentManualHoliday ? 'text-amber-700' : 'text-slate-500'
-                }`}
-              />
-            </button>
-          )}
-
-          {/* < [Dec 26] > MONTH & FULL YEAR SWITCHER */}
-          {onSelectMonth && (
-            <div className="relative flex items-center gap-1 shrink-0" data-month-year-picker="true">
+          {/* RIGHT SIDE: Fixed < Jan 27 > Month/Year Switcher (never wraps underneath) */}
+          <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
+            {onSelectMonth && (
+              <div className="relative flex items-center gap-1 shrink-0 flex-nowrap" data-month-year-picker="true">
               <button
                 type="button"
                 onClick={handlePrevMonth}
@@ -388,7 +299,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
             </div>
           )}
 
-          <span className="text-[11px] font-mono text-slate-400 font-semibold ml-0.5 hidden sm:inline tabular-nums">
+          <span className="text-[11px] font-mono text-slate-400 font-semibold ml-0.5 hidden sm:inline tabular-nums whitespace-nowrap">
             {savedCount}/{totalDaysInMonth}
           </span>
         </div>
@@ -503,12 +414,6 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
               key={day}
               type="button"
               onClick={() => onSelectDayNumber(day)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                if (!isSun && onToggleHoliday) {
-                  onToggleHoliday(day);
-                }
-              }}
               className={`relative py-1 px-0.5 min-h-[46px] text-xs font-mono font-semibold rounded-xl transition-all duration-150 active:scale-95 flex flex-col items-center justify-center cursor-pointer ${colorClasses} ${
                 isRealToday && !isSelected && !isSun ? 'ring-1 ring-inset ring-emerald-500/70' : ''
               }`}
@@ -516,7 +421,7 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                 isSun
                   ? `Day ${day}: Sunday (Holiday)${isSundayWorked ? ` - Worked${hasSavedData ? ` (${entry.totalDuration})` : ''}` : ''}`
                   : isManualHol
-                  ? `Day ${day}: Manual Holiday${hasSavedData ? ` - Logged (${entry.totalDuration})` : ''}`
+                  ? `Day ${day}: ${holidayNames[day] || 'Holiday'}${hasSavedData ? ` - Logged (${entry.totalDuration})` : ''}`
                   : isManualLev
                   ? `Day ${day}: Unpaid Leave Marked${hasSavedData ? ` - Logged (${entry.totalDuration})` : ''}`
                   : isHalfDay
@@ -632,16 +537,16 @@ export const DateSelector: React.FC<DateSelectorProps> = ({
                 <span>Holidays:</span>
               </span>
               {manualHolidays.map((d) => (
-                <button
+                <span
                   key={d}
-                  type="button"
-                  onClick={() => onToggleHoliday && onToggleHoliday(d)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-amber-50 hover:bg-rose-50 text-amber-900 hover:text-rose-700 border border-amber-200 hover:border-rose-300 transition-colors cursor-pointer"
-                  title={`Click to unmark Day ${d} as Holiday`}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-50 text-amber-900 border border-amber-200"
+                  title={`Day ${d}: ${holidayNames[d] || 'Official Holiday'}`}
                 >
-                  <span>Day {d}</span>
-                  <span className="text-[9px] text-slate-400">×</span>
-                </button>
+                  <span className="font-mono">Day {d}</span>
+                  {holidayNames[d] && (
+                    <span className="text-amber-700 font-bold">· {holidayNames[d]}</span>
+                  )}
+                </span>
               ))}
             </div>
           )}

@@ -295,6 +295,18 @@
     background: rgba(148, 163, 184, 0.5);
   }
 
+  html.dark .sb-shimmer {
+    background: linear-gradient(90deg, #111929 25%, #1A253A 50%, #111929 75%);
+    background-size: 200% 100%;
+  }
+
+  html.dark .sb-hero-obsidian {
+    border-color: rgba(255, 255, 255, 0.11);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.09),
+      0 20px 44px -18px rgba(0, 0, 0, 0.72);
+  }
+
   /* Primary light surfaces -> deep graphite cards & modals */
   html.dark [class~="bg-white"],
   html.dark [class~="sm:bg-white"],
@@ -352,13 +364,48 @@
   html.dark [class~="hover:bg-slate-50/80"]:hover,
   html.dark [class~="hover:bg-slate-50/70"]:hover,
   html.dark [class~="hover:bg-slate-100"]:hover,
+  html.dark [class~="hover:bg-slate-200"]:hover,
   html.dark [class~="hover:bg-neutral-100"]:hover,
-  html.dark [class~="hover:bg-neutral-200"]:hover {
+  html.dark [class~="hover:bg-neutral-200"]:hover,
+  html.dark [class~="hover:bg-[#F7F9FC]"]:hover {
     background-color: #19243A !important;
+  }
+
+  html.dark [class~="hover:bg-amber-100"]:hover {
+    background-color: rgba(245, 158, 11, 0.24) !important;
+  }
+
+  html.dark [class~="hover:bg-emerald-100"]:hover,
+  html.dark [class~="hover:bg-emerald-50/80"]:hover {
+    background-color: rgba(16, 185, 129, 0.22) !important;
+  }
+
+  html.dark [class~="hover:bg-rose-50"]:hover,
+  html.dark [class~="hover:bg-rose-50/70"]:hover {
+    background-color: rgba(244, 63, 94, 0.2) !important;
+  }
+
+  html.dark [class~="hover:bg-[#090D16]"]:hover {
+    background-color: #10B981 !important;
+    color: #052E16 !important;
+  }
+
+  html.dark [class~="hover:text-[#090D16]"]:hover {
+    color: #F8FAFC !important;
+  }
+
+  html.dark [class~="group"]:hover [class~="group-hover:bg-[#090D16]"] {
+    background-color: #10B981 !important;
+    color: #052E16 !important;
+  }
+
+  html.dark [class~="group"]:hover [class~="group-hover:text-[#090D16]"] {
+    color: #F8FAFC !important;
   }
 
   /* Hairline dark borders & dividers */
   html.dark [class~="border-slate-100"],
+  html.dark [class~="sm:border-slate-100"],
   html.dark [class~="border-slate-200"],
   html.dark [class~="border-slate-200/90"],
   html.dark [class~="border-slate-200/85"],
@@ -377,15 +424,18 @@
   }
 
   html.dark [class~="ring-slate-200/70"],
+  html.dark [class~="ring-slate-200/80"],
   html.dark [class~="ring-slate-200"] {
     --tw-ring-color: rgba(255, 255, 255, 0.14) !important;
   }
 
   html.dark [class~="divide-slate-100"] > :not(:first-child),
   html.dark [class~="divide-slate-200"] > :not(:first-child),
+  html.dark [class~="divide-slate-200/80"] > :not(:first-child),
+  html.dark [class~="divide-slate-200/75"] > :not(:first-child),
   html.dark [class~="divide-neutral-100"] > :not(:first-child),
   html.dark [class~="divide-neutral-200"] > :not(:first-child) {
-    border-color: rgba(255, 255, 255, 0.075) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
   }
 
   /* Typography contrast */
@@ -422,6 +472,28 @@
 
   html.dark [class~="text-slate-300"] {
     color: #4D607D !important;
+  }
+
+  /* Keep obsidian hero cards & desktop command bar high-contrast in dark mode */
+  html.dark .sb-hero-obsidian [class~="text-slate-300"],
+  html.dark .sb-hero-obsidian [class~="text-slate-300/85"] {
+    color: #CBD5E1 !important;
+  }
+  html.dark .sb-hero-obsidian [class~="text-slate-400"] {
+    color: #94A3B8 !important;
+  }
+  html.dark .sb-hero-obsidian [class~="bg-white"] {
+    background-color: #FFFFFF !important;
+    color: #090D16 !important;
+  }
+  html.dark .sb-hero-obsidian button[class~="bg-white"][class~="text-rose-700"] {
+    color: #BE123C !important;
+  }
+  html.dark .sb-hero-obsidian button[class~="bg-white"]:hover {
+    background-color: #F1F5F9 !important;
+  }
+  html.dark .sb-hero-obsidian [class~="bg-white"] [class~="text-emerald-600"] {
+    color: #059669 !important;
   }
 
   /* Keep obsidian-styled buttons & fills visible and sharp in dark mode */

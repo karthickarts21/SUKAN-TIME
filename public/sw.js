@@ -1,5 +1,5 @@
 // BroTime PWA Service Worker
-const CACHE_NAME = 'brotime-pwa-v2';
+const CACHE_NAME = 'brotime-pwa-v3';
 
 // Precache essential static shell assets
 const PRECACHE_ASSETS = [
@@ -140,18 +140,22 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// Focus or open app when user clicks the daily 7:30 PM reminder notification
+// Focus or open app directly to Daily Attendance when user taps a mobile notification
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/#attendance';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
+          if ('navigate' in client && typeof client.navigate === 'function') {
+            client.navigate(targetUrl).catch(() => {});
+          }
           return client.focus();
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow('/');
+        return self.clients.openWindow(targetUrl);
       }
       return undefined;
     })

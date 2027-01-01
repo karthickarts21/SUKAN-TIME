@@ -67,6 +67,20 @@ service cloud.firestore {
         (!('isActive' in data) || data.isActive is bool);
     }
 
+    // Validation blueprint for global admin-managed CompanyHoliday
+    function isValidCompanyHoliday(data, dateKey) {
+      return data.keys().hasAll(['date', 'name']) &&
+        data.keys().hasOnly(['date', 'name', 'updatedAt']) &&
+        data.date is string &&
+        data.date == dateKey &&
+        data.date.size() == 10 &&
+        data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        isOptString(data, 'updatedAt', 64);
+    }
+
     // 3. Trusted admin registry (read-only from client; managed via Console/Admin)
     match /admins/{adminUid} {
       allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
@@ -149,7 +163,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 6. Test connection doc used to verify client connectivity
+    // 6. Global company holidays (readable by all users; strictly Admin create/update/delete)
+    match /holidays/{dateKey} {
+      allow get: if isValidId(dateKey);
+      allow list: if true;
+      allow create, update: if isValidId(dateKey) &&
+        isValidCompanyHoliday(incoming(), dateKey) &&
+        isAdmin();
+      allow delete: if isValidId(dateKey) && isAdmin();
+    }
+
+    // 7. Test connection doc used to verify client connectivity
     match /test/{docId} {
       allow get: if isValidId(docId);
       allow write: if false;

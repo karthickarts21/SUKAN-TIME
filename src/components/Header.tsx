@@ -46,9 +46,11 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSalarySlip,
 }) => {
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
+  const [isMobileMonthPickerOpen, setIsMobileMonthPickerOpen] = useState(false);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(selectedYear);
   const pickerRef = useRef<HTMLDivElement>(null);
+  const mobilePickerRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,17 +58,24 @@ export const Header: React.FC<HeaderProps> = ({
   }, [selectedYear]);
 
   useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node;
       if (pickerRef.current && !pickerRef.current.contains(target)) {
         setIsMonthPickerOpen(false);
+      }
+      if (mobilePickerRef.current && !mobilePickerRef.current.contains(target)) {
+        setIsMobileMonthPickerOpen(false);
       }
       if (toolsRef.current && !toolsRef.current.contains(target)) {
         setIsToolsOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
   }, []);
 
   const formattedMonth =
@@ -140,7 +149,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="w-full">
-      {/* MOBILE & TABLET HEADER (< xl) — untouched */}
+      {/* MOBILE & TABLET HEADER (< xl) */}
       <div className="flex xl:hidden items-center justify-between gap-4 w-full pb-3.5 border-b border-slate-200/80">
         <div className="flex items-center gap-2.5 shrink-0">
           <img
@@ -153,14 +162,73 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </div>
 
-        <div className="ml-auto inline-flex items-center gap-2 text-[13px] font-semibold text-slate-600 tabular-nums whitespace-nowrap shrink-0">
-          <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-          </span>
-          <span>
-            {formattedMonth} {selectedYear}
-          </span>
+        <div ref={mobilePickerRef} className="relative ml-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setPickerYear(selectedYear);
+              setIsMobileMonthPickerOpen((v) => !v);
+            }}
+            aria-label="Open calendar month picker"
+            aria-expanded={isMobileMonthPickerOpen}
+            className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-600 hover:text-[#090D16] tabular-nums whitespace-nowrap bg-transparent border-0 p-0 cursor-pointer transition-colors"
+          >
+            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            </span>
+            <span>
+              {formattedMonth} {selectedYear}
+            </span>
+          </button>
+
+          {isMobileMonthPickerOpen && (
+            <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[264px] bg-white border border-slate-200/90 rounded-2xl shadow-2xl p-3 sb-pop-in">
+              <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setPickerYear((y) => y - 1)}
+                  className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-[#090D16] cursor-pointer"
+                  aria-label="Previous Year"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="text-sm font-extrabold text-[#090D16] tabular-nums">
+                  {pickerYear}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPickerYear((y) => y + 1)}
+                  className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-[#090D16] cursor-pointer"
+                  aria-label="Next Year"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {MONTHS.map((m) => {
+                  const isSelected = m === selectedMonth && pickerYear === selectedYear;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        onSelectMonth(m, pickerYear);
+                        setIsMobileMonthPickerOpen(false);
+                      }}
+                      className={`py-2 px-2 rounded-xl text-[12px] font-bold transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#090D16] text-emerald-400'
+                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {m.slice(0, 3)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

@@ -18,6 +18,8 @@ import {
   saveUserExpenseClaims,
   subscribeToExpenseClaims,
   isUserAdmin,
+  fetchCompanyHolidays,
+  subscribeToCompanyHolidays,
   syncUserProfile,
 } from './services/firebase';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -40,7 +42,15 @@ import { TimeSection } from './components/TimeSection';
 import { TotalSection } from './components/TotalSection';
 import { YearlyComparisonView } from './components/YearlyComparisonView';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
-import { AdvanceLoanItem, AllMonthsData, DayRecord, ExpenseClaimItem, MonthData, MonthSalaryData, SalarySettings, TimeEntry } from './types';
+import { AdvanceLoanItem, AllMonthsData, CompanyHoliday, DayRecord, ExpenseClaimItem, MonthData, MonthSalaryData, SalarySettings, TimeEntry } from './types';
+import {
+  applyAdminHolidaysToAllMonths,
+  applyAdminHolidaysToMonthData,
+  getHolidayDayNumbersForMonth,
+  getHolidayNamesForMonth,
+  loadCachedCompanyHolidays,
+  saveCachedCompanyHolidays,
+} from './utils/holidays';
 import {
   buildFullBackupPayload,
   clearCurrentMonthData,
@@ -136,6 +146,10 @@ function getInitialSubViewOrigin(): 'home' | 'profile' {
 
 export default function App() {
   const [appState, setAppState] = useState(() => loadStorage());
+  const [companyHolidays, setCompanyHolidays] = useState<CompanyHoliday[]>(() =>
+    loadCachedCompanyHolidays()
+  );
+  const [companyHolidaysLoaded, setCompanyHolidaysLoaded] = useState<boolean>(false);
   const [lastSavedNotice, setLastSavedNotice] = useState<string>('');
   const [, setMidnightClockTick] = useState<number>(0);
 
@@ -235,6 +249,44 @@ export default function App() {
   const [lastSyncedNotice, setLastSyncedNotice] = useState<string>('');
   const [syncStatus, setSyncStatus] = useState<'connected' | 'syncing' | 'offline' | 'error' | 'disconnected'>('disconnected');
 
+  // Real-time subscription to global official Admin-declared company holidays
+  useEffect(() => {
+    let cancelled = false;
+    const applyList = (list: CompanyHoliday[]) => {
+      if (cancelled) return;
+      setCompanyHolidays(list);
+      setCompanyHolidaysLoaded(true);
+      saveCachedCompanyHolidays(list);
+    };
+
+    const loadOnce = async () => {
+      try {
+        const fresh = await fetchCompanyHolidays();
+        applyList(fresh);
+      } catch (err) {
+        console.warn('Could not fetch company holidays:', err);
+      }
+    };
+
+    void loadOnce();
+    const unsubscribe = subscribeToCompanyHolidays(applyList, (err) => {
+      console.warn('Could not sync company holidays:', err);
+    });
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void loadOnce();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [currentUser?.uid]);
+
   useEffect(() => {
     setIsEmailVerified(Boolean(currentUser?.emailVerified));
     if (!currentUser || currentUser.emailVerified) return;
@@ -328,11 +380,30 @@ export default function App() {
   });
 
   const currentMonth = appState.selectedMonth || 'JUNE';
-  const monthData = appState.months[currentMonth] || {
+  const rawMonthData = appState.months[currentMonth] || {
     date: new Date().toISOString().split('T')[0],
     sections: [createEmptyTimeEntry(0), createEmptyTimeEntry(1), createEmptyTimeEntry(2), createEmptyTimeEntry(3)],
     dailyEntries: {},
   };
+  const currentYear = getYearFromDate(rawMonthData.date);
+  const currentMonthHolidayNames = React.useMemo(
+    () => getHolidayNamesForMonth(companyHolidays, currentMonth, currentYear, rawMonthData.manualHolidays),
+    [companyHolidays, currentMonth, currentYear, rawMonthData.manualHolidays]
+  );
+  const monthData = React.useMemo(
+    () =>
+      applyAdminHolidaysToMonthData(rawMonthData, currentMonth, currentYear, companyHolidays, {
+        strictGlobal: companyHolidaysLoaded,
+      }),
+    [rawMonthData, currentMonth, currentYear, companyHolidays, companyHolidaysLoaded]
+  );
+  const effectiveAllMonths = React.useMemo(
+    () =>
+      applyAdminHolidaysToAllMonths(appState.months, companyHolidays, currentYear, {
+        strictGlobal: companyHolidaysLoaded,
+      }),
+    [appState.months, companyHolidays, currentYear, companyHolidaysLoaded]
+  );
 
   // Handle mobile hardware / browser back button so Back navigates inside the app
   const navStateRef = React.useRef({
@@ -493,6 +564,7 @@ export default function App() {
 
   const fireDailyReminderNotification = async (isTest = false) => {
     const timeLabel = formatReminderTime12h(reminderConfig.hour, reminderConfig.minute);
+    const soundMode = reminderConfig.soundMode || 'device';
     const title = 'SalaryBro — Time Update Reminder';
     const message = `Night ${timeLabel} aachu! Innaikku Attendance & Time update pannu bro.`;
 
@@ -501,13 +573,26 @@ export default function App() {
       setNotificationPermission(perm);
     }
 
-    setActiveReminderAlert({ title, message, timeLabel });
-    playSoftReminderChime(6000);
-    await triggerBrowserTimeNotification({
+    const sentNative = await triggerBrowserTimeNotification({
       title,
       body: message,
       tag: isTest ? `salarybro-test-${Date.now()}` : undefined,
+      targetUrl: '/#attendance',
     });
+
+    if (soundMode === 'chime' || soundMode === 'both' || !sentNative) {
+      playSoftReminderChime(soundMode === 'both' ? 3500 : 5000);
+    }
+
+    if (!sentNative) {
+      // Fallback to in-app banner only when mobile/browser notification cannot be delivered
+      setActiveReminderAlert({ title, message, timeLabel });
+    } else if (isTest) {
+      setLastSavedNotice('Mobile notification sent with your phone notification sound!');
+      setTimeout(() => setLastSavedNotice(''), 3500);
+    } else {
+      setActiveReminderAlert(null);
+    }
   };
 
   useEffect(() => {
@@ -917,9 +1002,9 @@ export default function App() {
     return 1;
   })();
 
-  const currentYear = getYearFromDate(monthData.date);
   const isCurrentSunday = isSunday(currentDayNumber, currentMonth, currentYear);
   const isCurrentManualHoliday = (monthData.manualHolidays || []).includes(currentDayNumber);
+  const currentHolidayName = currentMonthHolidayNames[currentDayNumber] || '';
   const isCurrentManualLeave = (monthData.manualLeaves || []).includes(currentDayNumber);
 
   const hasSavedDataForCurrentDay = !!monthData.dailyEntries?.[currentDayNumber];
@@ -1006,7 +1091,7 @@ export default function App() {
       const earlyRules = getEarlyIncentiveOptions(salarySettings);
       const incentiveResult = calculateEarlyIncentive(newSections, dutyMinsVal, earlyRules);
       const isSun = isSunday(todayDay, todayMonth, todayYear);
-      const isManHol = (existingMonth.manualHolidays || []).includes(todayDay);
+      const isManHol = getHolidayDayNumbersForMonth(companyHolidays, todayMonth, todayYear).includes(todayDay);
       const isManHalf = (existingMonth.manualHalfDays || []).includes(todayDay);
       const isOffDay = isSun || isManHol;
       const isHalfDay =
@@ -1109,7 +1194,7 @@ export default function App() {
       } else {
         // No time entered: automatically add to Leave if past/today and not Sunday or Holiday
         const isSun = isSunday(currentDayNumber, currentMonth, currentYear);
-        const isHol = (existingMonth.manualHolidays || []).includes(currentDayNumber);
+        const isHol = getHolidayDayNumbersForMonth(companyHolidays, currentMonth, currentYear).includes(currentDayNumber);
         const isPastOrCurr = isPastOrToday(currentDayNumber, currentMonth, currentYear);
         if (!isSun && !isHol && isPastOrCurr && !updatedLeaves.includes(currentDayNumber)) {
           updatedLeaves = [...updatedLeaves, currentDayNumber].sort((a, b) => a - b);
@@ -1122,7 +1207,7 @@ export default function App() {
       const updatedDailyEntries = { ...(existingMonth.dailyEntries || {}) };
       if (updatedDailyEntries[currentDayNumber]) {
         const isSun = isSunday(currentDayNumber, currentMonth, currentYear);
-        const isHol = (existingMonth.manualHolidays || []).includes(currentDayNumber);
+        const isHol = getHolidayDayNumbersForMonth(companyHolidays, currentMonth, currentYear).includes(currentDayNumber);
         const isPastOrCurr = isPastOrToday(currentDayNumber, currentMonth, currentYear);
         updatedDailyEntries[currentDayNumber] = {
           ...updatedDailyEntries[currentDayNumber],
@@ -1395,84 +1480,16 @@ export default function App() {
     });
   };
 
-  // Handle manual Holiday toggle for Day Selector
-  const handleToggleHoliday = (dayNumber: number) => {
-    setAppState((prev) => {
-      const cur = prev.months[currentMonth] || {
-        date: monthData.date,
-        sections: monthData.sections,
-        dailyEntries: {},
-      };
-      const currentHolidays = Array.isArray(cur.manualHolidays) ? [...cur.manualHolidays] : [];
-      const currentLeaves = Array.isArray(cur.manualLeaves) ? [...cur.manualLeaves] : [];
-      const idx = currentHolidays.indexOf(dayNumber);
-      let updatedHolidays: number[];
-      let updatedLeaves = currentLeaves;
-
-      if (idx >= 0) {
-        // Unmarking Holiday
-        updatedHolidays = currentHolidays.filter((d) => d !== dayNumber);
-        // If no time is logged for this day and not Sunday, revert to Leave
-        const dayRecord = cur.dailyEntries?.[dayNumber];
-        const daySections = dayRecord?.sections || (dayNumber === currentDayNumber ? cur.sections : undefined);
-        const hasTime = daySections ? daySections.some((s) => (s.startTime && s.startTime.trim() !== '') || (s.endTime && s.endTime.trim() !== '')) : false;
-        const isSun = isSunday(dayNumber, currentMonth, currentYear);
-        const isPastOrCurr = isPastOrToday(dayNumber, currentMonth, currentYear);
-        if (!hasTime && !isSun && isPastOrCurr && !updatedLeaves.includes(dayNumber)) {
-          updatedLeaves = [...updatedLeaves, dayNumber].sort((a, b) => a - b);
-        }
-      } else {
-        // Marking Holiday: add to holidays, remove from manualLeaves
-        updatedHolidays = [...currentHolidays, dayNumber].sort((a, b) => a - b);
-        updatedLeaves = currentLeaves.filter((d) => d !== dayNumber);
-      }
-
-      // Also update isHoliday/isLeave on dailyEntries if record exists
-      const updatedDailyEntries = { ...(cur.dailyEntries || {}) };
-      if (updatedDailyEntries[dayNumber]) {
-        const isAddedHol = idx < 0;
-        const daySections = updatedDailyEntries[dayNumber].sections;
-        const hasTime = daySections ? daySections.some((s) => (s.startTime && s.startTime.trim() !== '') || (s.endTime && s.endTime.trim() !== '')) : false;
-        const isSun = isSunday(dayNumber, currentMonth, currentYear);
-        const isPastOrCurr = isPastOrToday(dayNumber, currentMonth, currentYear);
-        updatedDailyEntries[dayNumber] = {
-          ...updatedDailyEntries[dayNumber],
-          isHoliday: isAddedHol,
-          isLeave: !isAddedHol && !isSun && !hasTime && isPastOrCurr,
-        };
-      }
-
-      const updatedMonth: MonthData = {
-        ...cur,
-        manualHolidays: updatedHolidays,
-        manualLeaves: updatedLeaves,
-        dailyEntries: updatedDailyEntries,
-      };
-
-      const nextState = {
-        ...prev,
-        months: {
-          ...prev.months,
-          [currentMonth]: updatedMonth,
-        },
-      };
-
-      saveStorage(nextState);
-      const activeUid = auth.currentUser?.uid || currentUser?.uid;
-      if (activeUid) {
-        saveUserMonthData(activeUid, currentMonth, updatedMonth).catch((e) =>
-          console.error('Firestore save holiday error:', e)
-        );
-      }
-      const isAdded = idx < 0;
-      setLastSavedNotice(isAdded ? `Day ${dayNumber} marked as Holiday` : `Day ${dayNumber} unmarked from Holiday`);
-      setTimeout(() => setLastSavedNotice(''), 2500);
-      return nextState;
-    });
-  };
+  // Holiday marking is strictly Admin-only via Admin Dashboard -> Holiday Calendar Settings.
 
   // Handle manual Unpaid Leave toggle for Day Selector
   const handleToggleLeave = (dayNumber: number) => {
+    const adminHolDays = getHolidayDayNumbersForMonth(companyHolidays, currentMonth, currentYear);
+    if (adminHolDays.includes(dayNumber)) {
+      setLastSavedNotice('This date is an official holiday set by Admin.');
+      setTimeout(() => setLastSavedNotice(''), 2500);
+      return;
+    }
     setAppState((prev) => {
       const cur = prev.months[currentMonth] || {
         date: monthData.date,
@@ -1480,18 +1497,11 @@ export default function App() {
         dailyEntries: {},
       };
       const currentLeaves = Array.isArray(cur.manualLeaves) ? [...cur.manualLeaves] : [];
-      const currentHolidays = Array.isArray(cur.manualHolidays) ? [...cur.manualHolidays] : [];
       const idx = currentLeaves.indexOf(dayNumber);
-      let updatedLeaves: number[];
-      let updatedHolidays = currentHolidays;
-
-      if (idx >= 0) {
-        updatedLeaves = currentLeaves.filter((d) => d !== dayNumber);
-      } else {
-        updatedLeaves = [...currentLeaves, dayNumber].sort((a, b) => a - b);
-        // Remove from manualHolidays if it was marked as holiday
-        updatedHolidays = currentHolidays.filter((d) => d !== dayNumber);
-      }
+      const updatedLeaves =
+        idx >= 0
+          ? currentLeaves.filter((d) => d !== dayNumber)
+          : [...currentLeaves, dayNumber].sort((a, b) => a - b);
 
       // Also update isLeave on dailyEntries if record exists
       const updatedDailyEntries = { ...(cur.dailyEntries || {}) };
@@ -1499,14 +1509,12 @@ export default function App() {
         updatedDailyEntries[dayNumber] = {
           ...updatedDailyEntries[dayNumber],
           isLeave: idx < 0,
-          isHoliday: false,
         };
       }
 
       const updatedMonth: MonthData = {
         ...cur,
         manualLeaves: updatedLeaves,
-        manualHolidays: updatedHolidays,
         dailyEntries: updatedDailyEntries,
       };
 
@@ -1534,6 +1542,12 @@ export default function App() {
 
   // Handle manual Half Day toggle for Day Selector
   const handleToggleHalfDay = (dayNumber: number) => {
+    const adminHolDays = getHolidayDayNumbersForMonth(companyHolidays, currentMonth, currentYear);
+    if (adminHolDays.includes(dayNumber)) {
+      setLastSavedNotice('This date is an official holiday set by Admin.');
+      setTimeout(() => setLastSavedNotice(''), 2500);
+      return;
+    }
     setAppState((prev) => {
       const cur = prev.months[currentMonth] || {
         date: monthData.date,
@@ -1541,20 +1555,16 @@ export default function App() {
         dailyEntries: {},
       };
       const currentHalfDays = Array.isArray(cur.manualHalfDays) ? [...cur.manualHalfDays] : [];
-      const currentHolidays = Array.isArray(cur.manualHolidays) ? [...cur.manualHolidays] : [];
       const currentLeaves = Array.isArray(cur.manualLeaves) ? [...cur.manualLeaves] : [];
 
       const idx = currentHalfDays.indexOf(dayNumber);
       let updatedHalfDays: number[];
-      let updatedHolidays = currentHolidays;
       let updatedLeaves = currentLeaves;
 
       if (idx >= 0) {
         updatedHalfDays = currentHalfDays.filter((d) => d !== dayNumber);
       } else {
         updatedHalfDays = [...currentHalfDays, dayNumber].sort((a, b) => a - b);
-        // Remove from holidays and leaves if present
-        updatedHolidays = currentHolidays.filter((d) => d !== dayNumber);
         updatedLeaves = currentLeaves.filter((d) => d !== dayNumber);
       }
 
@@ -1563,7 +1573,6 @@ export default function App() {
         updatedDailyEntries[dayNumber] = {
           ...updatedDailyEntries[dayNumber],
           isHalfDay: idx < 0,
-          isHoliday: false,
           isLeave: false,
         };
       }
@@ -1571,7 +1580,6 @@ export default function App() {
       const updatedMonth: MonthData = {
         ...cur,
         manualHalfDays: updatedHalfDays,
-        manualHolidays: updatedHolidays,
         manualLeaves: updatedLeaves,
         dailyEntries: updatedDailyEntries,
       };
@@ -2234,8 +2242,8 @@ export default function App() {
           <HomeDashboard
             selectedMonth={currentMonth}
             monthData={monthData}
-            todayMonthData={appState.months[getCurrentMonthName()]}
-            allMonths={appState.months}
+            todayMonthData={effectiveAllMonths[getCurrentMonthName()]}
+            allMonths={effectiveAllMonths}
             advanceLoans={advanceLoans}
             expenses={expenses}
             settings={salarySettings}
@@ -2260,6 +2268,7 @@ export default function App() {
                 selectedMonth={currentMonth}
                 dailyEntries={monthData.dailyEntries || {}}
                 manualHolidays={monthData.manualHolidays || []}
+                holidayNames={currentMonthHolidayNames}
                 manualLeaves={monthData.manualLeaves || []}
                 manualHalfDays={monthData.manualHalfDays || []}
                 dailyDutyHours={salarySettings.dailyDutyHours}
@@ -2267,7 +2276,6 @@ export default function App() {
                 hasSavedData={hasSavedDataForCurrentDay}
                 onSelectDayNumber={handleSelectDayNumber}
                 onSelectMonth={handleSelectMonth}
-                onToggleHoliday={handleToggleHoliday}
                 onToggleLeave={handleToggleLeave}
                 onToggleHalfDay={handleToggleHalfDay}
               />
@@ -2288,7 +2296,7 @@ export default function App() {
                     {isCurrentManualHoliday && !isCurrentSunday && (
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700 mt-0.5">
                         <Palmtree className="w-3 h-3 text-amber-600" />
-                        Holiday · Off Day (Not Deducted)
+                        Holiday{currentHolidayName ? ` · ${currentHolidayName}` : ''} · Off Day (Not Deducted)
                       </span>
                     )}
                     {isCurrentManualLeave && !isCurrentSunday && !isCurrentManualHoliday && (
@@ -2473,9 +2481,9 @@ export default function App() {
               settings={salarySettings}
               dailyEntries={monthData.dailyEntries || {}}
               manualHolidays={monthData.manualHolidays || []}
+              holidayNames={currentMonthHolidayNames}
               manualLeaves={monthData.manualLeaves || []}
               manualHalfDays={monthData.manualHalfDays || []}
-              onToggleHoliday={handleToggleHoliday}
               onToggleLeave={handleToggleLeave}
               currentSections={monthData.sections}
               currentDate={monthData.date}
@@ -2519,7 +2527,7 @@ export default function App() {
           <YearlyComparisonView
             selectedMonth={currentMonth}
             selectedYear={currentYear}
-            allMonths={appState.months}
+            allMonths={effectiveAllMonths}
             settings={salarySettings}
             onSelectMonthAndOpen={(targetMonth, targetTab) => {
               handleSelectMonth(targetMonth, currentYear);
@@ -2595,8 +2603,6 @@ export default function App() {
             onExportBackup={handleExportFullBackup}
             onImportBackup={handleImportFullBackup}
             onClearCurrentMonth={handleClearCurrentMonth}
-            isAdmin={isUserAdmin(currentUser)}
-            onGoToAdmin={() => openSubView('admin', 'profile')}
           />
         )}
 
@@ -2611,6 +2617,7 @@ export default function App() {
             currentUser={currentUser}
             selectedMonth={currentMonth}
             selectedYear={currentYear}
+            companyHolidays={companyHolidays}
             onChangeMonth={(m, y) => handleSelectMonth(m, y ?? currentYear)}
             onBack={() => setMobileTab(subViewOrigin)}
           />
@@ -2632,10 +2639,11 @@ export default function App() {
         </footer>
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION (Home, Attendance, Monthly Log, Profile) */}
+      {/* MOBILE BOTTOM NAVIGATION (Home, Daily, Log, [Admin], Profile) */}
       <MobileBottomNav
         activeTab={mobileTab}
         subViewOrigin={subViewOrigin}
+        isAdmin={isUserAdmin(currentUser)}
         onChangeTab={handleNavTabChange}
         loggedDaysCount={Object.keys(monthData.dailyEntries || {}).length}
       />

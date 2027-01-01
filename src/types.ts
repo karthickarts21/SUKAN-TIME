@@ -238,3 +238,10 @@ export interface AdminStaffSummary {
   unclaimedExpenses: number;
   hasMonthData: boolean;
 }
+
+export interface CompanyHoliday {
+  date: string; // YYYY-MM-DD
+  name: string; // e.g. "Pongal", "Republic Day"
+  updatedAt?: string;
+}
+

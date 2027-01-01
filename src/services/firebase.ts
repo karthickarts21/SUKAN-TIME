@@ -16,6 +16,7 @@ import {
   getDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
   deleteField,
   collection,
   getDocs,
@@ -30,6 +31,7 @@ import {
   AdminStaffSummary,
   AdvanceLoanItem,
   AllMonthsData,
+  CompanyHoliday,
   ExpenseClaimItem,
   MonthData,
   SalarySettings,
@@ -1189,3 +1191,291 @@ export async function mergeDuplicateStaffAccounts(
     expensesAdded,
   };
 }
+
+// ============================================================================
+// GLOBAL COMPANY HOLIDAYS (Readable by all; strictly Admin create/update/delete)
+// ============================================================================
+
+export function subscribeToCompanyHolidays(
+  onUpdate: (holidays: CompanyHoliday[]) => void,
+  onError?: (err: any) => void
+): Unsubscribe {
+  const q = query(collection(db, 'holidays'), limit(250));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: CompanyHoliday[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const dateStr = typeof data.date === 'string' ? data.date : d.id;
+          const nameStr = typeof data.name === 'string' ? data.name.trim() : '';
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !nameStr) return null;
+          return {
+            date: dateStr,
+            name: nameStr.slice(0, 80),
+            updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+          } as CompanyHoliday;
+        })
+        .filter((h): h is CompanyHoliday => h !== null)
+        .sort((a, b) => a.date.localeCompare(b.date));
+      onUpdate(list);
+    },
+    (err) => {
+      console.error('Company holidays subscription error:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function fetchCompanyHolidays(): Promise<CompanyHoliday[]> {
+  const q = query(collection(db, 'holidays'), limit(250));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => {
+      const data = d.data();
+      const dateStr = typeof data.date === 'string' ? data.date : d.id;
+      const nameStr = typeof data.name === 'string' ? data.name.trim() : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !nameStr) return null;
+      return {
+        date: dateStr,
+        name: nameStr.slice(0, 80),
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+      } as CompanyHoliday;
+    })
+    .filter((h): h is CompanyHoliday => h !== null)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export async function saveCompanyHoliday(holiday: {
+  date: string;
+  name: string;
+}): Promise<void> {
+  const dateKey = (holiday.date || '').trim();
+  const cleanName = (holiday.name || '').trim().slice(0, 80);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+    throw new Error('Please select a valid date.');
+  }
+  if (!cleanName) {
+    throw new Error('Please enter a holiday name.');
+  }
+  const payload = cleanForFirestore({
+    date: dateKey,
+    name: cleanName,
+    updatedAt: new Date().toISOString(),
+  });
+  await setDoc(doc(db, 'holidays', dateKey), payload);
+}
+
+export async function deleteCompanyHoliday(dateKey: string): Promise<void> {
+  const cleaned = (dateKey || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleaned)) {
+    throw new Error('Invalid holiday date.');
+  }
+  await deleteDoc(doc(db, 'holidays', cleaned));
+}
+
+/**
+ * Propagates an Admin holiday add/update/delete straight into every staff member's
+ * /users/{uid}/months/{MONTH_NAME} document in Firestore (zero data loss; preserves all time logs).
+ */
+export async function syncCompanyHolidayToAllStaff(
+  dateKey: string,
+  isAdded: boolean
+): Promise<{ updated: number; failed: number }> {
+  const cleaned = (dateKey || '').trim();
+  const match = cleaned.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return { updated: 0, failed: 0 };
+  const monthIdx0 = parseInt(match[2], 10) - 1;
+  const dayNum = parseInt(match[3], 10);
+  const monthName = MONTHS[monthIdx0];
+  if (!monthName || dayNum < 1 || dayNum > 31) return { updated: 0, failed: 0 };
+
+  const usersSnap = await getDocs(query(collection(db, 'users'), limit(200)));
+  const nowIso = new Date().toISOString();
+  let updated = 0;
+  let failed = 0;
+
+  const results = await Promise.allSettled(
+    usersSnap.docs.map(async (userDoc) => {
+      const uid = userDoc.id;
+      const monthRef = doc(db, 'users', uid, 'months', monthName);
+      const monthSnap = await getDoc(monthRef);
+      if (!monthSnap.exists()) return;
+
+      const d = monthSnap.data();
+      const existingHolidays: number[] = Array.isArray(d.manualHolidays) ? [...d.manualHolidays] : [];
+      const existingLeaves: number[] = Array.isArray(d.manualLeaves) ? [...d.manualLeaves] : [];
+      const existingHalfDays: number[] = Array.isArray(d.manualHalfDays) ? [...d.manualHalfDays] : [];
+      const existingEntries: Record<string, any> = d.dailyEntries ? { ...d.dailyEntries } : {};
+
+      let nextHolidays: number[];
+      let nextLeaves = existingLeaves;
+      let nextHalfDays = existingHalfDays;
+
+      if (isAdded) {
+        nextHolidays = Array.from(new Set([...existingHolidays, dayNum])).sort((a, b) => a - b);
+        nextLeaves = existingLeaves.filter((n) => n !== dayNum);
+        nextHalfDays = existingHalfDays.filter((n) => n !== dayNum);
+        const rec = existingEntries[dayNum] || existingEntries[String(dayNum)];
+        if (rec) {
+          existingEntries[dayNum] = {
+            ...rec,
+            isHoliday: true,
+            isLeave: false,
+            isHalfDay: false,
+          };
+        }
+      } else {
+        nextHolidays = existingHolidays.filter((n) => n !== dayNum);
+        const rec = existingEntries[dayNum] || existingEntries[String(dayNum)];
+        if (rec) {
+          existingEntries[dayNum] = {
+            ...rec,
+            isHoliday: false,
+          };
+        }
+      }
+
+      await updateDoc(
+        monthRef,
+        cleanForFirestore({
+          userId: uid,
+          manualHolidays: nextHolidays,
+          manualLeaves: nextLeaves,
+          manualHalfDays: nextHalfDays,
+          dailyEntries: existingEntries,
+          updatedAt: nowIso,
+        })
+      );
+      updated += 1;
+    })
+  );
+
+  for (const r of results) {
+    if (r.status === 'rejected') {
+      failed += 1;
+      console.error('Failed to sync holiday to a staff month doc:', r.reason);
+    }
+  }
+
+  return { updated, failed };
+}
+
+/**
+ * Replaces every staff member's manualHolidays strictly with the global Admin holidays list
+ * for targetYear (or each month doc's own year if omitted), never mixing two years together.
+ */
+export async function syncAllCompanyHolidaysToAllStaff(
+  holidays: CompanyHoliday[],
+  targetYear?: number
+): Promise<{ staffUpdated: number; monthsUpdated: number; failed: number }> {
+  const usersSnap = await getDocs(query(collection(db, 'users'), limit(200)));
+  const nowIso = new Date().toISOString();
+
+  // Group holiday day numbers by `${year}-${MONTH_NAME}`
+  const holidaysByYearMonth = new Map<string, Set<number>>();
+  for (const h of holidays || []) {
+    const match = (h?.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) continue;
+    const yr = parseInt(match[1], 10);
+    const mName = MONTHS[parseInt(match[2], 10) - 1];
+    const dayNum = parseInt(match[3], 10);
+    if (!mName || dayNum < 1 || dayNum > 31) continue;
+    const key = `${yr}-${mName}`;
+    const set = holidaysByYearMonth.get(key) || new Set<number>();
+    set.add(dayNum);
+    holidaysByYearMonth.set(key, set);
+  }
+
+  let staffUpdated = 0;
+  let monthsUpdated = 0;
+  let failed = 0;
+
+  const results = await Promise.allSettled(
+    usersSnap.docs.map(async (userDoc) => {
+      const uid = userDoc.id;
+      let touchedThisStaff = false;
+
+      for (const monthName of MONTHS) {
+        const monthRef = doc(db, 'users', uid, 'months', monthName);
+        const monthSnap = await getDoc(monthRef);
+        if (!monthSnap.exists()) continue;
+
+        const d = monthSnap.data();
+        const docYear =
+          typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date)
+            ? parseInt(d.date.slice(0, 4), 10)
+            : targetYear || new Date().getFullYear();
+        const lookupYear = typeof targetYear === 'number' && !isNaN(targetYear) ? targetYear : docYear;
+
+        const targetDays = Array.from(holidaysByYearMonth.get(`${lookupYear}-${monthName}`) || []).sort(
+          (a, b) => a - b
+        );
+        const targetSet = new Set(targetDays);
+        const existingHolidays: number[] = Array.isArray(d.manualHolidays) ? d.manualHolidays : [];
+        const existingLeaves: number[] = Array.isArray(d.manualLeaves) ? d.manualLeaves : [];
+        const existingHalfDays: number[] = Array.isArray(d.manualHalfDays) ? d.manualHalfDays : [];
+        const existingEntries: Record<string, any> = d.dailyEntries ? { ...d.dailyEntries } : {};
+
+        const nextLeaves = existingLeaves.filter((n) => !targetSet.has(n));
+        const nextHalfDays = existingHalfDays.filter((n) => !targetSet.has(n));
+        let entriesChanged = false;
+
+        for (const dayNum of targetDays) {
+          const rec = existingEntries[dayNum] || existingEntries[String(dayNum)];
+          if (rec && (!rec.isHoliday || rec.isLeave || rec.isHalfDay)) {
+            existingEntries[dayNum] = {
+              ...rec,
+              isHoliday: true,
+              isLeave: false,
+              isHalfDay: false,
+            };
+            entriesChanged = true;
+          }
+        }
+        for (const [k, rec] of Object.entries(existingEntries)) {
+          const dayNum = parseInt(k, 10);
+          if (rec && rec.isHoliday && !targetSet.has(dayNum)) {
+            existingEntries[dayNum] = {
+              ...rec,
+              isHoliday: false,
+            };
+            entriesChanged = true;
+          }
+        }
+
+        const sameHol = JSON.stringify(existingHolidays) === JSON.stringify(targetDays);
+        const sameLeave = JSON.stringify(existingLeaves) === JSON.stringify(nextLeaves);
+        const sameHalf = JSON.stringify(existingHalfDays) === JSON.stringify(nextHalfDays);
+        if (sameHol && sameLeave && sameHalf && !entriesChanged) continue;
+
+        await updateDoc(
+          monthRef,
+          cleanForFirestore({
+            userId: uid,
+            manualHolidays: targetDays,
+            manualLeaves: nextLeaves,
+            manualHalfDays: nextHalfDays,
+            dailyEntries: existingEntries,
+            updatedAt: nowIso,
+          })
+        );
+        monthsUpdated += 1;
+        touchedThisStaff = true;
+      }
+
+      if (touchedThisStaff) staffUpdated += 1;
+    })
+  );
+
+  for (const r of results) {
+    if (r.status === 'rejected') {
+      failed += 1;
+      console.error('Failed to bulk-sync holidays for a staff user:', r.reason);
+    }
+  }
+
+  return { staffUpdated, monthsUpdated, failed };
+}
+
+
